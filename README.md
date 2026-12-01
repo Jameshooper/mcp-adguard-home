@@ -62,6 +62,10 @@ The MCP endpoint is available at `http://localhost:3000` and a health check at `
 
 > **Security:** the HTTP transport has no authentication -- anyone who can reach the port can call every enabled tool. Keep it on loopback or a trusted network, or put it behind an authenticating reverse proxy. Outside Docker the server binds to `127.0.0.1` by default and only accepts requests whose `Host`/`Origin` is a loopback name (DNS rebinding protection). The Docker image binds to `0.0.0.0`, where that check is off unless you set `MCP_ALLOWED_HOSTS` to the hostnames clients use to reach it.
 
+### Home Assistant add-on
+
+Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. The MCP endpoint is `http://<home-assistant-host>:3000`. See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
+
 ## Configuration
 
 **Claude Code CLI (recommended):**
