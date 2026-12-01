@@ -1,0 +1,31 @@
+name: MCP AdGuard Home
+version: "0.11.0"
+slug: adguard_home_mcp
+description: MCP server that lets AI assistants manage AdGuard Home
+url: https://github.com/jameshooper/mcp-adguard-home
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ports:
+  3000/tcp: 3000
+ports_description:
+  3000/tcp: MCP endpoint (Streamable HTTP, no authentication)
+options:
+  adguard_url: "http://a0d7b954-adguard:3000"
+  adguard_username: ""
+  adguard_password: ""
+  access_tier: full
+  categories: ""
+  allowed_hosts: ""
+  debug: false
+schema:
+  adguard_url: str
+  adguard_username: str?
+  adguard_password: password?
+  access_tier: list(full|read-only)
+  categories: str?
+  allowed_hosts: str?
+  debug: bool
