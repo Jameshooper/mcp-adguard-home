@@ -11,6 +11,7 @@ Runs [mcp-adguard-home](https://github.com/Samik081/mcp-adguard-home) as a Home 
 | `access_tier` | `full` or `read-only`. |
 | `categories` | Optional comma-separated tool categories to expose. |
 | `allowed_hosts` | Comma-separated hostnames clients use to reach the add-on (e.g. `homeassistant.local,192.168.1.10`). Set this to enable Host/Origin checking. If you use the Nabu Casa webhook below, also include this add-on's own hostname (shown in the add-on's Info page, e.g. `<hash>-adguard-home-mcp`). |
+| `rotate_credentials` | Generate a new webhook id and access key on start (invalidates the old Claude connector URL). Turn it off again after one start. |
 | `debug` | Verbose logging. |
 
 ## Usage
@@ -30,5 +31,4 @@ its own HA webhook and forwards it to this add-on's port 3000. Nabu Casa Remote 
 2. A persistent notification "AdGuard MCP" in HA shows the full URL.
 3. Claude > Settings > Connectors > Add custom connector > paste that URL (leave OAuth fields blank).
 
-Anyone who learns the webhook URL can call every enabled tool, so treat it like a password and consider
-`access_tier: read-only`. Requires Nabu Casa Remote UI enabled. It is independent of other webhook-based MCP add-ons.
+The URL has two secrets: the random webhook id and a `?key=` access key checked by the integration (wrong or missing key gets a 404 and a warning in the HA log). Anyone who has the full URL can still call every enabled tool, so treat it like a password, never paste it in shared places, use `access_tier: read-only` when you can, and set `rotate_credentials` to cut off a leaked URL. Requires Nabu Casa Remote UI enabled. It is independent of other webhook-based MCP add-ons.

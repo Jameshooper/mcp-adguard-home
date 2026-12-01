@@ -1,5 +1,5 @@
 name: MCP AdGuard Home
-version: "0.11.1"
+version: "0.11.2"
 slug: adguard_home_mcp
 description: MCP server that lets AI assistants manage AdGuard Home
 url: https://github.com/jameshooper/mcp-adguard-home
@@ -25,6 +25,7 @@ options:
   categories: ""
   allowed_hosts: ""
   debug: false
+  rotate_credentials: false
 schema:
   adguard_url: str
   adguard_username: str?
@@ -33,3 +34,4 @@ schema:
   categories: str?
   allowed_hosts: str?
   debug: bool
+  rotate_credentials: bool?

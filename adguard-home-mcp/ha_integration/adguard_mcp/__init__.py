@@ -6,6 +6,7 @@ unchanged to the add-on's MCP URL (the add-on has no auth of its own, so keep th
 """
 from __future__ import annotations
 
+import hmac
 import logging
 
 from aiohttp import ClientError, ClientTimeout, web
@@ -25,8 +26,12 @@ _PASS = ("Content-Type", "Accept", "Mcp-Session-Id", "Mcp-Protocol-Version")
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     target = entry.data[CONF_URL]
     wid = entry.data[CONF_WEBHOOK_ID]
+    key = entry.data.get("key", "")
 
     async def _handle(hass: HomeAssistant, webhook_id: str, request: web.Request) -> web.Response:
+        if key and not hmac.compare_digest(request.query.get("key", ""), key):
+            _LOGGER.warning("AdGuard MCP request rejected: missing or wrong key")
+            return web.Response(status=404)
         headers = {k: v for k, v in request.headers.items() if k in _PASS}
         try:
             async with async_get_clientsession(hass).request(
@@ -47,7 +52,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     entry.async_on_unload(lambda: webhook.async_unregister(hass, wid))
 
-    path = f"/api/webhook/{wid}"
+    path = f"/api/webhook/{wid}" + (f"?key={key}" if key else "")
     base = None
     try:
         from homeassistant.components import cloud

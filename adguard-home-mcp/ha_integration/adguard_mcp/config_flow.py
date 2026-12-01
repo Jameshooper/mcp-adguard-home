@@ -22,11 +22,12 @@ class AdguardMcpFlow(ConfigFlow, domain=DOMAIN):
                 data={
                     CONF_URL: user_input[CONF_URL],
                     CONF_WEBHOOK_ID: user_input.get(CONF_WEBHOOK_ID) or webhook.async_generate_id(),
+                    "key": user_input.get("key", ""),
                 },
             )
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
-                {vol.Required(CONF_URL): str, vol.Optional(CONF_WEBHOOK_ID): str}
+                {vol.Required(CONF_URL): str, vol.Optional(CONF_WEBHOOK_ID): str, vol.Optional("key"): str}
             ),
         )

@@ -13,9 +13,9 @@ const DOMAIN = "adguard_mcp";
 const PORT = process.env.MCP_PORT || "3000";
 const log = (m) => console.error(`ha-setup: ${m}`);
 
-async function api(url, body) {
+async function api(url, body, method) {
   const r = await fetch(url, {
-    method: body ? "POST" : "GET",
+    method: method || (body ? "POST" : "GET"),
     headers: { Authorization: `Bearer ${process.env.SUPERVISOR_TOKEN}`, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -23,15 +23,24 @@ async function api(url, body) {
   if (!r.ok) throw new Error(`${url} -> ${r.status} ${text.slice(0, 200)}`);
   return text ? JSON.parse(text) : {};
 }
-const ha = (path, body) => api(`${HA}${path}`, body);
+const ha = (path, body, method) => api(`${HA}${path}`, body, method);
 
-function webhookId() {
-  const f = `${DATA_DIR}/webhook_id`;
-  if (existsSync(f)) return readFileSync(f, "utf8").trim();
-  const id = `adguard_${randomBytes(16).toString("hex")}`;
-  writeFileSync(f, id);
-  return id;
+const ROTATE = process.env.ROTATE_CREDENTIALS === "true";
+
+// Persisted random value; regenerated when ROTATE is set.
+function secret(name, make) {
+  const f = `${DATA_DIR}/${name}`;
+  if (!ROTATE && existsSync(f)) return readFileSync(f, "utf8").trim();
+  const v = make();
+  writeFileSync(f, v);
+  return v;
 }
+const webhookId = () => secret("webhook_id", () => `adguard_${randomBytes(16).toString("hex")}`);
+const accessKey = () => secret("key", () => randomBytes(24).toString("hex"));
+// Entries made before the key existed have no /data/key_applied marker and are recreated once.
+const applied = `${DATA_DIR}/key_applied`;
+let needsRecreate = ROTATE || !existsSync(applied);
+if (ROTATE) log("rotate_credentials is on: generated a new webhook id and key. Turn the option off again.");
 
 // Hostname other containers use to reach this add-on, e.g. "<hash>-adguard-home-mcp".
 async function selfHostname() {
@@ -56,19 +65,26 @@ for (;;) {
   try {
     const entries = await ha("/config/config_entries/entry");
     const mine = Array.isArray(entries) ? entries.find((e) => e.domain === DOMAIN) : null;
-    if (mine) {
+    if (mine && needsRecreate) {
+      await ha(`/config/config_entries/entry/${mine.entry_id}`, undefined, "DELETE");
+      needsRecreate = false;
+      log("removed old adguard_mcp entry; recreating with new credentials");
+    } else if (mine) {
       if (mine.state !== "loaded") {
         await ha(`/config/config_entries/entry/${mine.entry_id}/reload`, {});
         log(`adguard_mcp was ${mine.state}; reloaded`);
       } else log("adguard_mcp already configured");
+      writeFileSync(applied, "1");
       break;
     }
     const flow = await ha("/config/config_entries/flow", { handler: DOMAIN });
     const res = await ha(`/config/config_entries/flow/${flow.flow_id}`, {
       url: `http://${await selfHostname()}:${PORT}/`,
       webhook_id: webhookId(),
+      key: accessKey(),
     });
     if (res.type === "create_entry") {
+      writeFileSync(applied, "1");
       log("adguard_mcp configured; see the Home Assistant notification for the Claude URL");
       break;
     }
