@@ -16,5 +16,8 @@ export MCP_TRANSPORT=http
 export MCP_HOST=0.0.0.0
 export MCP_PORT=3000
 
+# Expose the MCP endpoint through Nabu Casa (HA webhook); runs in the background.
+node /ha-setup.mjs &
+
 bashio::log.info "Starting MCP AdGuard Home (${ADGUARD_ACCESS_TIER}) -> ${ADGUARD_URL}"
 exec mcp-adguard-home

@@ -10,7 +10,7 @@ Runs [mcp-adguard-home](https://github.com/Samik081/mcp-adguard-home) as a Home 
 | `adguard_username` / `adguard_password` | Set both, or leave both empty if authentication is disabled. |
 | `access_tier` | `full` or `read-only`. |
 | `categories` | Optional comma-separated tool categories to expose. |
-| `allowed_hosts` | Comma-separated hostnames clients use to reach the add-on (e.g. `homeassistant.local,192.168.1.10`). Set this to enable Host/Origin checking. |
+| `allowed_hosts` | Comma-separated hostnames clients use to reach the add-on (e.g. `homeassistant.local,192.168.1.10`). Set this to enable Host/Origin checking. If you use the Nabu Casa webhook below, also include this add-on's own hostname (shown in the add-on's Info page, e.g. `<hash>-adguard-home-mcp`). |
 | `debug` | Verbose logging. |
 
 ## Usage
@@ -18,3 +18,17 @@ Runs [mcp-adguard-home](https://github.com/Samik081/mcp-adguard-home) as a Home 
 The MCP endpoint is `http://<home-assistant-host>:3000` and the health check is `/health`.
 
 **Security:** the endpoint has no authentication. Anyone who can reach port 3000 can call every enabled tool. Keep it on your LAN, use `read-only`, or put it behind an authenticating reverse proxy.
+
+## MCP through Nabu Casa (no extra tunnel)
+
+On start the add-on installs a small custom integration (`custom_components/adguard_mcp`, via the
+`homeassistant_config` mapping) and creates its config entry through HA's API. The integration registers
+its own HA webhook and forwards it to this add-on's port 3000. Nabu Casa Remote UI exposes
+`https://<your-id>.ui.nabu.casa/api/webhook/<id>` without HA login, so the long random webhook id is the secret.
+
+1. Update/start the add-on. First time only: **restart Home Assistant** (a log line says so).
+2. A persistent notification "AdGuard MCP" in HA shows the full URL.
+3. Claude > Settings > Connectors > Add custom connector > paste that URL (leave OAuth fields blank).
+
+Anyone who learns the webhook URL can call every enabled tool, so treat it like a password and consider
+`access_tier: read-only`. Requires Nabu Casa Remote UI enabled. It is independent of other webhook-based MCP add-ons.

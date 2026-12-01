@@ -1,0 +1,12 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AdGuard MCP",
+        "description": "Normally filled in automatically by the AdGuard MCP add-on.",
+        "data": { "url": "Add-on MCP URL", "webhook_id": "Webhook id (blank = generate)" }
+      }
+    },
+    "abort": { "single_instance_allowed": "Already configured." }
+  }
+}
