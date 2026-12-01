@@ -1,0 +1,12 @@
+{
+  "domain": "adguard_mcp",
+  "name": "AdGuard MCP (Nabu Casa webhook)",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["webhook"],
+  "after_dependencies": ["cloud"],
+  "documentation": "https://github.com/jameshooper/mcp-adguard-home",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "version": "0.2.0"
+}

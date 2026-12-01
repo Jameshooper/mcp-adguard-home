@@ -1,0 +1,1 @@
+DOMAIN = "adguard_mcp"

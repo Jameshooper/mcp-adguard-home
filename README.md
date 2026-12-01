@@ -64,7 +64,7 @@ The MCP endpoint is available at `http://localhost:3000` and a health check at `
 
 ### Home Assistant add-on
 
-Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. The MCP endpoint is `http://<home-assistant-host>:3000`. See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
+Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. The MCP endpoint is `http://<home-assistant-host>:3000`, and it is also exposed through your Nabu Casa URL via an HA webhook (see the DOCS). See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
 
 ## Configuration
 
