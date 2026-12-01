@@ -1,5 +1,5 @@
 name: MCP AdGuard Home
-version: "0.11.2"
+version: "0.12.0"
 slug: adguard_home_mcp
 description: MCP server that lets AI assistants manage AdGuard Home
 url: https://github.com/jameshooper/mcp-adguard-home
@@ -26,6 +26,11 @@ options:
   allowed_hosts: ""
   debug: false
   rotate_credentials: false
+  enable_funnel: false
+  tailscale_auth_key: ""
+  tailscale_hostname: adguard-mcp
+  oauth_username: ""
+  oauth_password: ""
 schema:
   adguard_url: str
   adguard_username: str?
@@ -35,3 +40,8 @@ schema:
   allowed_hosts: str?
   debug: bool
   rotate_credentials: bool?
+  enable_funnel: bool?
+  tailscale_auth_key: password?
+  tailscale_hostname: str?
+  oauth_username: str?
+  oauth_password: password?

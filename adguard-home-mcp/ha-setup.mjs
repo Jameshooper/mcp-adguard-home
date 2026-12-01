@@ -54,17 +54,26 @@ if (!process.env.SUPERVISOR_TOKEN || !existsSync(CONFIG_DIR)) {
   process.exit(0);
 }
 
+if (process.env.DISABLE_WEBHOOK === "true" && !existsSync(`${DEST}/manifest.json`)) { log("Funnel is running and the webhook integration was never installed; nothing to do"); process.exit(0); }
 const before = existsSync(`${DEST}/manifest.json`) ? readFileSync(`${DEST}/manifest.json`, "utf8") : "";
 mkdirSync(DEST, { recursive: true });
 cpSync(SRC, DEST, { recursive: true });
-if (before !== readFileSync(`${DEST}/manifest.json`, "utf8"))
+if (process.env.DISABLE_WEBHOOK !== "true" && before !== readFileSync(`${DEST}/manifest.json`, "utf8"))
   log("installed/updated custom_components/adguard_mcp. Restart Home Assistant to load it.");
 
 let warned = false;
+const DISABLE = process.env.DISABLE_WEBHOOK === "true";
 for (;;) {
   try {
     const entries = await ha("/config/config_entries/entry");
     const mine = Array.isArray(entries) ? entries.find((e) => e.domain === DOMAIN) : null;
+    if (DISABLE) {
+      if (mine) {
+        await ha(`/config/config_entries/entry/${mine.entry_id}`, undefined, "DELETE");
+        log("Funnel is running: removed the Nabu Casa webhook (adguard_mcp entry)");
+      } else log("Funnel is running: Nabu Casa webhook is off");
+      break;
+    }
     if (mine && needsRecreate) {
       await ha(`/config/config_entries/entry/${mine.entry_id}`, undefined, "DELETE");
       needsRecreate = false;
