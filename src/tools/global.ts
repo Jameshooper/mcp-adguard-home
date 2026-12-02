@@ -28,7 +28,9 @@ interface ProfileResponse {
 }
 
 interface VersionResponse {
-  new_version: string;
+  new_version?: string;
+  /** Set when AdGuard Home runs with update checks disabled. */
+  disabled?: boolean;
   announcement: string;
   announcement_url: string;
   can_autoupdate: boolean;
@@ -61,8 +63,13 @@ function formatProfile(data: ProfileResponse): string {
 }
 
 function formatVersion(data: VersionResponse, currentVersion: string): string {
+  if (data.disabled) {
+    return `Version: ${currentVersion} (update checks are disabled in AdGuard Home)`;
+  }
   const hasUpdate =
-    data.new_version !== "" && data.new_version !== currentVersion;
+    typeof data.new_version === "string" &&
+    data.new_version !== "" &&
+    data.new_version !== currentVersion;
 
   if (!hasUpdate) {
     return `Version: ${currentVersion} (up to date)`;
@@ -176,6 +183,12 @@ export function registerGlobalTools(
         "Enable or disable DNS protection globally, with optional duration for temporary disable",
       category: "global",
       accessTier: "full",
+      confirm: (a) =>
+        a.enabled
+          ? undefined
+          : a.duration
+            ? `turn DNS protection off for ${a.duration} seconds`
+            : "turn DNS protection off until it is turned back on",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -194,12 +207,12 @@ export function registerGlobalTools(
       },
       handler: async (args) => {
         const body: Record<string, unknown> = {
-          protection_enabled: args.enabled as boolean,
+          enabled: args.enabled as boolean,
         };
-        if (args.duration !== undefined) {
-          body.protection_disabled_duration = args.duration as number;
+        if (!args.enabled && args.duration) {
+          body.duration = Math.round((args.duration as number) * 1000);
         }
-        await client.post("dns_config", body);
+        await client.post("protection", body);
         const enabled = args.enabled as boolean;
         if (enabled) {
           return "DNS protection enabled.";
@@ -237,11 +250,15 @@ export function registerGlobalTools(
           .describe('UI theme (e.g. "auto", "light", "dark")'),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        const cur = (await client.get("profile")) as Record<string, unknown>;
+        const body: Record<string, unknown> = {
+          language: cur.language,
+          theme: cur.theme,
+        };
         if (args.name !== undefined) body.name = args.name;
         if (args.language !== undefined) body.language = args.language;
         if (args.theme !== undefined) body.theme = args.theme;
-        await client.post("profile/update", body);
+        await client.put("profile/update", body);
         return "Profile updated.";
       },
     },
@@ -257,6 +274,8 @@ export function registerGlobalTools(
         "Initiate an AdGuard Home software update. The server may restart after this operation.",
       category: "global",
       accessTier: "full",
+      confirm: () =>
+        "download and install a new AdGuard Home version (the service restarts)",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

@@ -44,6 +44,7 @@ export function registerMobileConfigTools(
         }
         return await client.getRaw(
           `apple/doh.mobileconfig?${params.toString()}`,
+          { root: true },
         );
       },
     },
@@ -76,6 +77,7 @@ export function registerMobileConfigTools(
         }
         return await client.getRaw(
           `apple/dot.mobileconfig?${params.toString()}`,
+          { root: true },
         );
       },
     },

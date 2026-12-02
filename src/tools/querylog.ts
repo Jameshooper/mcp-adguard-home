@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -83,9 +84,12 @@ function formatQueryLog(data: QueryLogResponse, olderThan?: string): string {
 
   for (const entry of entries) {
     const ts = entry.time ? entry.time.replace("T", " ").substring(0, 19) : "?";
-    const domain = entry.question?.name || "?";
+    const domain = entry.question?.name ? untrusted(entry.question.name) : "?";
     const qtype = entry.question?.type || "?";
-    const clientIp = entry.client || "?";
+    const clientName = entry.client_info?.name
+      ? ` ${untrusted(entry.client_info.name, 64)}`
+      : "";
+    const clientIp = `${entry.client || "?"}${clientName}`;
     const rcode = entry.status || "?";
     const elapsedNum = Number.parseFloat(entry.elapsedMs ?? "");
     const elapsed = Number.isFinite(elapsedNum)
@@ -96,7 +100,7 @@ function formatQueryLog(data: QueryLogResponse, olderThan?: string): string {
     let filterInfo = reason;
     if (entry.rules?.length) {
       const ruleText = entry.rules[0].text;
-      filterInfo = `${reason} (rule: ${ruleText})`;
+      filterInfo = `${reason} (rule: ${untrusted(ruleText)})`;
     }
 
     lines.push(
@@ -118,7 +122,7 @@ function formatQueryLogConfig(data: QueryLogConfig): string {
   const lines: string[] = [
     "Query Log Configuration",
     `  Enabled: ${data.enabled ? "yes" : "no"}`,
-    `  Interval: ${data.interval}h`,
+    `  Interval: ${Math.round(data.interval / 3_600_000)}h`,
     `  Anonymize client IP: ${data.anonymize_client_ip ? "yes" : "no"}`,
   ];
   return lines.join("\n");
@@ -154,10 +158,16 @@ export function registerQuerylogTools(
           ),
         offset: z
           .number()
+          .int()
+          .min(0)
+          .max(100_000)
           .optional()
           .describe("Number of matching entries to skip"),
         limit: z
           .number()
+          .int()
+          .min(1)
+          .max(500)
           .optional()
           .describe("Maximum number of entries to return"),
         search: z
@@ -285,12 +295,15 @@ export function registerQuerylogTools(
           .describe("Anonymize client IP addresses in the log"),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        // PUT replaces the whole config: start from the current one.
+        const body = {
+          ...((await client.get("querylog/config")) as Record<string, unknown>),
+        };
         if (args.enabled !== undefined) body.enabled = args.enabled;
         if (args.interval !== undefined) body.interval = args.interval;
         if (args.anonymize_client_ip !== undefined)
           body.anonymize_client_ip = args.anonymize_client_ip;
-        await client.post("querylog/config/update", body);
+        await client.put("querylog/config/update", body);
         return "Query log configuration updated.";
       },
     },
@@ -306,6 +319,7 @@ export function registerQuerylogTools(
         "Clear the entire DNS query log. This is a destructive operation that cannot be undone.",
       category: "querylog",
       accessTier: "full",
+      confirm: () => "delete the entire DNS query log (cannot be undone)",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

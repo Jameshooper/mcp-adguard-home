@@ -30,7 +30,7 @@ export function makeMockClient(): AdGuardClient {
     get: vi.fn().mockResolvedValue({}),
     post: vi.fn().mockResolvedValue({}),
     getRaw: vi.fn().mockResolvedValue(""),
-    validateConnection: vi.fn().mockResolvedValue(undefined),
+    validateConnection: vi.fn().mockResolvedValue("ready"),
   } as unknown as AdGuardClient;
 }
 

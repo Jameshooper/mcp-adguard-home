@@ -90,3 +90,43 @@ describe("sanitizeMessage", () => {
     expect(sanitizeMessage(message, NO_AUTH)).toBe(message);
   });
 });
+
+describe("AdGuardClient.validateConnection setup state", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports an unconfigured instance instead of failing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(null, {
+            status: 302,
+            headers: { location: "/install.html" },
+          }),
+      ),
+    );
+    const client = new AdGuardClient(makeConfig(NO_AUTH));
+    await expect(client.validateConnection()).resolves.toBe("unconfigured");
+  });
+
+  it("rejects other redirects", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(null, {
+            status: 301,
+            headers: { location: "https://elsewhere.example/" },
+          }),
+      ),
+    );
+    const client = new AdGuardClient(makeConfig(NO_AUTH));
+    await expect(client.validateConnection()).rejects.toThrow(/redirect/);
+  });
+
+  it("reports a ready instance", async () => {
+    stubFetch(200);
+    const client = new AdGuardClient(makeConfig(NO_AUTH));
+    await expect(client.validateConnection()).resolves.toBe("ready");
+  });
+});

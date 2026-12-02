@@ -119,10 +119,13 @@ export function registerBlockedServicesTools(
       },
       inputSchema: {},
       handler: async () => {
-        const data = (await client.get(
-          "blocked_services/all",
-        )) as BlockedService[];
-        return formatAllServices(data);
+        const data = (await client.get("blocked_services/all")) as
+          | BlockedService[]
+          | { blocked_services?: BlockedService[] };
+        // AdGuard Home returns { blocked_services: [...], groups: [...] }.
+        return formatAllServices(
+          Array.isArray(data) ? data : (data?.blocked_services ?? []),
+        );
       },
     },
     config,
@@ -276,7 +279,7 @@ export function registerBlockedServicesTools(
         const body: Record<string, unknown> = { ids };
         if (args.schedule !== undefined) body.schedule = args.schedule;
 
-        await client.post("blocked_services/update", body);
+        await client.put("blocked_services/update", body);
         return `Blocked services updated (${ids.length} services).`;
       },
     },

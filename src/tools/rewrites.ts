@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -29,7 +30,7 @@ function formatRewrites(rules: RewriteRule[]): string {
   const lines: string[] = [`DNS Rewrite Rules (${rules.length})`];
   lines.push("  Domain -> Answer");
   for (const r of rules) {
-    lines.push(`  ${r.domain} -> ${r.answer}`);
+    lines.push(`  ${untrusted(r.domain)} -> ${untrusted(r.answer)}`);
   }
   return lines.join("\n");
 }
@@ -95,6 +96,8 @@ export function registerRewritesTools(
       description: "Add a new DNS rewrite rule",
       category: "rewrites",
       accessTier: "full",
+      confirm: (a) =>
+        `answer DNS queries for ${String(a.domain)} with ${String(a.answer)}`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -125,6 +128,8 @@ export function registerRewritesTools(
         "Update a DNS rewrite rule (removes existing rule and adds updated one)",
       category: "rewrites",
       accessTier: "full",
+      confirm: (a) =>
+        `change the rewrite ${String(a.domain)} -> ${String(a.answer)} to ${String(a.new_domain ?? a.domain)} -> ${String(a.new_answer ?? a.answer)}`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -208,7 +213,7 @@ export function registerRewritesTools(
       },
       handler: async (args) => {
         const enabled = args.enabled as boolean;
-        await client.post("rewrite/settings/update", { enabled });
+        await client.put("rewrite/settings/update", { enabled });
         return `Rewrite module ${enabled ? "enabled" : "disabled"}.`;
       },
     },

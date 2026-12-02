@@ -55,16 +55,17 @@ docker run -d -p 127.0.0.1:3000:3000 \
   -e ADGUARD_URL=http://your-adguard-ip:3000 \
   -e ADGUARD_USERNAME=your-username \
   -e ADGUARD_PASSWORD=your-password \
+  -e MCP_AUTH_TOKEN=$(openssl rand -hex 32) \
   ghcr.io/samik081/mcp-adguard-home
 ```
 
 The MCP endpoint is available at `http://localhost:3000` and a health check at `http://localhost:3000/health`.
 
-> **Security:** the HTTP transport has no authentication -- anyone who can reach the port can call every enabled tool. Keep it on loopback or a trusted network, or put it behind an authenticating reverse proxy. Outside Docker the server binds to `127.0.0.1` by default and only accepts requests whose `Host`/`Origin` is a loopback name (DNS rebinding protection). The Docker image binds to `0.0.0.0`, where that check is off unless you set `MCP_ALLOWED_HOSTS` to the hostnames clients use to reach it.
+> **Security:** without `MCP_AUTH_TOKEN` the HTTP transport has no authentication -- anyone who can reach the port can call every enabled tool. Set `MCP_AUTH_TOKEN` (e.g. `openssl rand -hex 32`) and send it as `Authorization: Bearer <token>`, or keep the port on loopback, or put it behind an authenticating reverse proxy. Outside Docker the server binds to `127.0.0.1` by default and only accepts requests whose `Host`/`Origin` is a loopback name (DNS rebinding protection). The Docker image binds to `0.0.0.0`, where that check is off unless you set `MCP_ALLOWED_HOSTS` to the hostnames clients use to reach it.
 
 ### Home Assistant add-on
 
-Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. The MCP endpoint is `http://<home-assistant-host>:3000`, and it is also exposed through your Nabu Casa URL via an HA webhook (see the DOCS). See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
+Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. It is reached through your Nabu Casa URL via an HA webhook, or through Tailscale Funnel with OAuth; port 3000 is not published on the host unless you enable it (see the DOCS). See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
 
 ## Configuration
 
@@ -145,10 +146,10 @@ Control which tools are available using the `ADGUARD_ACCESS_TIER` environment va
 | Tier | Tools | Description |
 |------|-------|-------------|
 | `full` (default) | 65 | Read and write -- full control |
-| `read-only` | 29 | Read only -- safe for monitoring, no state changes |
+| `read-only` | 28 | Read only -- safe for monitoring, no state changes |
 
 - **full**: All 65 tools. Includes configuration changes, adding/removing filters, clearing logs, and all destructive operations.
-- **read-only**: 29 tools. Status, configuration viewing, and query log reading only. No state changes.
+- **read-only**: 28 tools. Status, configuration viewing, and query log reading only. No state changes.
 
 Tools that are not available in your tier are not registered with the MCP server. They will not appear in your AI tool's tool list, keeping the context clean.
 
@@ -161,15 +162,28 @@ Tools that are not available in your tier are not registered with the MCP server
 | `ADGUARD_PASSWORD` | No | -- | Admin password. Must be set whenever `ADGUARD_USERNAME` is |
 | `ADGUARD_ACCESS_TIER` | No | `full` | `read-only` for read-only tools only, `full` for all tools |
 | `ADGUARD_CATEGORIES` | No | *(all)* | Comma-separated category allowlist (e.g., `dns,filtering,stats`) |
-| `ADGUARD_TOOL_BLACKLIST` | No | *(none)* | Comma-separated list of tool names to exclude (e.g., `dns_clear_cache,stats_reset`) |
-| `ADGUARD_TOOL_WHITELIST` | No | *(none)* | Comma-separated list of tool names to force-include, bypassing access tier and category filters |
-| `DEBUG` | No | `false` | Enable debug logging to stderr |
+| `ADGUARD_TOOL_BLACKLIST` | No | *(none)* | Comma-separated list of tool names to exclude (e.g., `dns_clear_cache,stats_reset`). Case-insensitive; an unknown name stops the server so a typo can't leave a tool exposed |
+| `ADGUARD_TOOL_WHITELIST` | No | *(none)* | Comma-separated list of tool names to force-include, bypassing the category filter. The access tier is a ceiling: in `read-only` mode a whitelisted write tool is still skipped |
+| `ADGUARD_CONFIRM_DESTRUCTIVE` | No | `true` | Ask the user before high-impact changes (see [Confirmation of high-impact changes](#confirmation-of-high-impact-changes)). Set `false` to turn off |
+| `DEBUG` | No | `false` | Set to `true` to enable debug logging to stderr |
 | `MCP_TRANSPORT` | No | `stdio` | Transport mode: `stdio` (default) or `http` |
 | `MCP_PORT` | No | `3000` | HTTP server port (only used when `MCP_TRANSPORT=http`) |
 | `MCP_HOST` | No | `127.0.0.1` | HTTP server bind address (only used when `MCP_TRANSPORT=http`). The Docker image sets `0.0.0.0` |
 | `MCP_ALLOWED_HOSTS` | No | *(none)* | Comma-separated hostnames accepted in the `Host` and `Origin` headers of HTTP requests, e.g. `mcp.example.com,localhost` (ports ignored, IPv6 in brackets). Loopback names are always accepted when `MCP_HOST` is a loopback address. If `MCP_HOST` is not loopback and this is unset, the headers are not checked |
+| `MCP_AUTH_TOKEN` | No | *(none)* | Bearer token (at least 32 characters) required in an `Authorization: Bearer <token>` header on every HTTP request. Strongly recommended whenever the port is reachable from other machines. Only used when `MCP_TRANSPORT=http` |
+| `MCP_MAX_SESSIONS` | No | `100` | Maximum concurrent HTTP sessions; further `initialize` requests get `503`. Only used when `MCP_TRANSPORT=http` |
 | `MCP_SESSION_IDLE_TIMEOUT` | No | `1800` | Seconds of inactivity after which an HTTP session is closed and its memory released (sessions with a connected SSE stream are never closed). `0` disables. Only used when `MCP_TRANSPORT=http` |
 | `MCP_EXCLUDE_TOOL_TITLES` | No | `false` | Set `true` to omit tool titles from registration (saves tokens) |
+
+### Confirmation of high-impact changes
+
+Tool results include text that devices on your network and filter list authors control (query-log domains, client names, filter names). That text is marked with `⟦ ⟧` and the model is told to treat it as data, but a prompt-injected model could still try to act on it. So 17 high-impact tools ask before running:
+
+- **Data loss or outage:** `querylog_clear`, `stats_reset`, `dhcp_reset`, `dhcp_reset_leases`, `filtering_set_rules`, `access_set_list`, `tls_set_config`, `install_apply_config`, `global_begin_update`
+- **Turning a protection off:** `global_set_protection`, `parental_set`, `safebrowsing_set`, `safesearch_set_settings`, `filtering_set_config` (only when disabling)
+- **Redirecting DNS:** `dns_set_config` (only when changing upstream/bootstrap/fallback/PTR resolvers or turning protection off), `rewrites_add`, `rewrites_update`
+
+If your MCP client supports [elicitation](https://modelcontextprotocol.io/specification/draft/client/elicitation), the server asks you directly with a yes/no prompt that the model cannot answer. Otherwise the call must include `confirm: true`, and the tool tells the model to get your explicit approval first; this fallback relies on the model and on your client's own tool-approval prompt.
 
 ### Available Categories
 
@@ -199,7 +213,7 @@ mcp-adguard-home provides 65 tools organized by category. Each tool's Access col
 | Tool | Description | Access | Hints |
 |------|-------------|--------|-------|
 | `dns_get_info` | Retrieve full DNS configuration including upstreams, cache settings, blocking mode, and DNSSEC | read-only | read-only, idempotent |
-| `dns_test_upstream` | Test upstream DNS server configuration to verify servers are reachable | read-only | read-only, idempotent |
+| `dns_test_upstream` | Test upstream DNS server configuration to verify servers are reachable | full | read-only, idempotent |
 | `dns_set_config` | Update DNS server configuration (23 optional fields for partial update, incl. rate-limit subnet lengths and allowlist) | full | destructive, idempotent |
 | `dns_clear_cache` | Clear the DNS resolver cache | full | destructive, idempotent |
 
@@ -325,7 +339,7 @@ mcp-adguard-home provides 65 tools organized by category. Each tool's Access col
 | Tool | Description | Access | Hints |
 |------|-------------|--------|-------|
 | `tls_get_status` | Retrieve TLS configuration and certificate validation status | read-only | read-only, idempotent |
-| `tls_validate` | Validate TLS configuration without applying changes | read-only | read-only, idempotent |
+| `tls_validate` | Validate TLS configuration without applying changes (server file paths need `full`) | read-only | read-only, idempotent |
 | `tls_set_config` | Update TLS configuration including certificates and HTTPS/DoH/DoT settings | full | destructive, idempotent |
 
 </details>

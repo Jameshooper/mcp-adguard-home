@@ -92,6 +92,8 @@ export function registerSafesearchTools(
         "Update safe search settings. Set global enabled state and optionally configure per-engine enforcement.",
       category: "safesearch",
       accessTier: "full",
+      confirm: (a) =>
+        a.enabled === false ? "turn safe search enforcement off" : undefined,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -124,7 +126,12 @@ export function registerSafesearchTools(
           .describe("Enforce safe search on YouTube"),
       },
       handler: async (args) => {
+        // Engines left out would be switched off: start from the current state.
         const body: Record<string, unknown> = {
+          ...((await client.get("safesearch/status")) as Record<
+            string,
+            unknown
+          >),
           enabled: args.enabled,
         };
         for (const engine of KNOWN_ENGINES) {
@@ -132,7 +139,7 @@ export function registerSafesearchTools(
             body[engine] = args[engine];
           }
         }
-        await client.post("safesearch/settings", body);
+        await client.put("safesearch/settings", body);
         return "Safe search settings updated.";
       },
     },

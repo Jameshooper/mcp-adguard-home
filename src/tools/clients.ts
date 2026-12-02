@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -71,8 +72,8 @@ function formatBlockedServices(
 
 function formatConfiguredClient(c: ConfiguredClient): string {
   const lines: string[] = [
-    `  ${c.name}`,
-    `    IDs: ${c.ids.join(", ")}`,
+    `  ${untrusted(c.name, 128)}`,
+    `    IDs: ${c.ids.map((id) => untrusted(id, 64)).join(", ")}`,
     `    Global settings: ${c.use_global_settings ? "yes" : "no"}`,
     `    Filtering: ${c.filtering_enabled ? "on" : "off"}`,
     `    Safe browsing: ${c.safebrowsing_enabled ? "on" : "off"}`,
@@ -85,11 +86,11 @@ function formatConfiguredClient(c: ConfiguredClient): string {
 function formatAutoClient(c: AutoClient): string {
   const lines: string[] = [`  ${c.ip}`];
   if (c.name) {
-    lines.push(`    Name: ${c.name}`);
+    lines.push(`    Name: ${untrusted(c.name, 128)}`);
   }
   if (c.whois_info && Object.keys(c.whois_info).length > 0) {
     const whoisParts = Object.entries(c.whois_info)
-      .map(([k, v]) => `${k}: ${v}`)
+      .map(([k, v]) => `${k}: ${untrusted(v, 128)}`)
       .join(", ");
     lines.push(`    WHOIS: ${whoisParts}`);
   }
@@ -126,10 +127,12 @@ function formatSearchResult(
   entry: ClientSearchEntry,
 ): string {
   const lines: string[] = [
-    `  Result for ${searchedId}: ${entry.name || "(unnamed)"}`,
+    `  Result for ${searchedId}: ${entry.name ? untrusted(entry.name, 128) : "(unnamed)"}`,
   ];
   if (entry.ids?.length) {
-    lines.push(`    IDs: ${entry.ids.join(", ")}`);
+    lines.push(
+      `    IDs: ${entry.ids.map((id) => untrusted(id, 64)).join(", ")}`,
+    );
   }
   if (entry.use_global_settings !== undefined) {
     lines.push(
@@ -155,13 +158,13 @@ function formatSearchResult(
   );
   if (entry.whois_info && Object.keys(entry.whois_info).length > 0) {
     const whoisParts = Object.entries(entry.whois_info)
-      .map(([k, v]) => `${k}: ${v}`)
+      .map(([k, v]) => `${k}: ${untrusted(v, 128)}`)
       .join(", ");
     lines.push(`    WHOIS: ${whoisParts}`);
   }
   if (entry.disallowed !== undefined) {
     const rule = entry.disallowed_rule
-      ? ` (rule: ${entry.disallowed_rule})`
+      ? ` (rule: ${untrusted(entry.disallowed_rule)})`
       : "";
     lines.push(`    Disallowed: ${entry.disallowed ? "yes" : "no"}${rule}`);
   }

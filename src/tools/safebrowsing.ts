@@ -51,6 +51,10 @@ export function registerSafebrowsingTools(
         "Enable or disable safe browsing (malware/phishing protection)",
       category: "safebrowsing",
       accessTier: "full",
+      confirm: (a) =>
+        a.enabled
+          ? undefined
+          : "turn safe browsing (malware/phishing blocking) off",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

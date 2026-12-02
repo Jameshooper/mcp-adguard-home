@@ -141,8 +141,11 @@ export function registerInstallTools(
         const web = result.web as Record<string, unknown> | undefined;
         const dns = result.dns as Record<string, unknown> | undefined;
 
-        const webStatus = web?.status ?? "unknown";
-        const dnsStatus = dns?.status ?? "unknown";
+        // AdGuard Home returns an empty status when a binding is usable.
+        const label = (s: unknown) =>
+          s === "" ? "OK" : s === undefined ? "unknown" : String(s);
+        const webStatus = label(web?.status);
+        const dnsStatus = label(dns?.status);
         const webPort = (args.web as Record<string, unknown>).port;
         const dnsPort = (args.dns as Record<string, unknown>).port;
         const webIp = (args.web as Record<string, unknown>).ip;
@@ -163,6 +166,8 @@ export function registerInstallTools(
         "Apply initial setup configuration (web/DNS binding and admin credentials)",
       category: "install",
       accessTier: "full",
+      confirm: (a) =>
+        `apply first-run setup: web interface on ${(a.web as { ip?: string; port?: number })?.ip}:${(a.web as { port?: number })?.port}, DNS on ${(a.dns as { ip?: string })?.ip}:${(a.dns as { port?: number })?.port}, admin user "${String(a.username)}"`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -177,7 +182,7 @@ export function registerInstallTools(
           password: args.password,
         };
         await client.post("install/configure", body);
-        return "Install configuration applied.";
+        return "Install configuration applied. Restart the MCP server (with ADGUARD_USERNAME and ADGUARD_PASSWORD set to the new credentials and ADGUARD_URL pointing at the new web port) to get the other tools.";
       },
     },
     config,

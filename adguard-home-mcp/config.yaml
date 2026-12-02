@@ -1,5 +1,5 @@
 name: MCP AdGuard Home
-version: "0.12.0"
+version: "0.14.0"
 slug: adguard_home_mcp
 description: MCP server that lets AI assistants manage AdGuard Home
 url: https://github.com/jameshooper/mcp-adguard-home
@@ -14,16 +14,20 @@ map:
   - type: homeassistant_config
     read_only: false
 ports:
-  3000/tcp: 3000
+  # Not published on the host by default: the Nabu Casa webhook and Tailscale Funnel
+  # reach the add-on over the internal network. Set a host port in the Network tab only
+  # if a LAN client needs it (it then needs the bearer token in /data/key).
+  3000/tcp: null
 ports_description:
-  3000/tcp: MCP endpoint (Streamable HTTP, no authentication)
+  3000/tcp: MCP endpoint (Streamable HTTP, bearer token required)
 options:
   adguard_url: "http://a0d7b954-adguard:3000"
   adguard_username: ""
   adguard_password: ""
-  access_tier: full
+  access_tier: read-only
   categories: ""
   allowed_hosts: ""
+  confirm_destructive: true
   debug: false
   rotate_credentials: false
   enable_funnel: false
@@ -38,6 +42,7 @@ schema:
   access_tier: list(full|read-only)
   categories: str?
   allowed_hosts: str?
+  confirm_destructive: bool?
   debug: bool
   rotate_credentials: bool?
   enable_funnel: bool?

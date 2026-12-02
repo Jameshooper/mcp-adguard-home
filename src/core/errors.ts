@@ -12,7 +12,8 @@ export function sanitizeMessage(
   message: string,
   config: { username?: string; password?: string },
 ): string {
-  let sanitized = message;
+  // Strip userinfo from any URL (credentials embedded in ADGUARD_URL).
+  let sanitized = message.replace(/(\w+:\/\/)[^\s/@]+@/g, "$1[REDACTED]@");
 
   // Replace password first (may be substring of other values)
   if (config.password) {
@@ -20,7 +21,7 @@ export function sanitizeMessage(
   }
 
   // Replace username
-  if (config.username) {
+  if (config.username && config.username.length >= 4) {
     sanitized = sanitized.replaceAll(config.username, "[REDACTED]");
   }
 

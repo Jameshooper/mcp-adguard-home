@@ -53,6 +53,8 @@ export function registerParentalTools(
         "Enable or disable parental filtering (content restrictions)",
       category: "parental",
       accessTier: "full",
+      confirm: (a) =>
+        a.enabled ? undefined : "turn parental control filtering off",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

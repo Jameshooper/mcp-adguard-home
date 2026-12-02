@@ -91,6 +91,13 @@ function formatTlsValidation(data: TlsValidation): string {
   return lines.join("\n");
 }
 
+/** AdGuard's TLS API takes base64-encoded PEM; accept raw PEM too. */
+function toB64Pem(v: unknown): unknown {
+  return typeof v === "string" && v.trimStart().startsWith("-----BEGIN")
+    ? Buffer.from(v, "utf8").toString("base64")
+    : v;
+}
+
 // --- Registration ---
 
 export function registerTlsTools(
@@ -159,7 +166,21 @@ export function registerTlsTools(
         force_https: z.boolean().optional().describe("Force HTTPS redirect"),
       },
       handler: async (args) => {
-        const data = (await client.post("tls/validate", args)) as TlsValidation;
+        // Server-side paths let the caller probe AdGuard Home's filesystem
+        // (the error says whether a file exists), so they need full access.
+        if (
+          config.accessTier !== "full" &&
+          (args.certificate_path || args.private_key_path)
+        ) {
+          throw new Error(
+            "certificate_path and private_key_path require ADGUARD_ACCESS_TIER=full; pass the PEM content instead.",
+          );
+        }
+        const data = (await client.post("tls/validate", {
+          ...args,
+          certificate_chain: toB64Pem(args.certificate_chain),
+          private_key: toB64Pem(args.private_key),
+        })) as TlsValidation;
         return formatTlsValidation(data);
       },
     },
@@ -177,6 +198,17 @@ export function registerTlsTools(
         "Update TLS configuration including certificates and HTTPS/DoH/DoT settings",
       category: "tls",
       accessTier: "full",
+      confirm: (a) =>
+        `change the TLS/HTTPS configuration (${
+          Object.keys(a)
+            .filter(
+              (k) =>
+                k !== "confirm" &&
+                k !== "private_key" &&
+                k !== "certificate_chain",
+            )
+            .join(", ") || "certificate"
+        }); a mistake can break HTTPS, DoH and DoT`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -210,7 +242,28 @@ export function registerTlsTools(
           .describe("Path to private key file on server filesystem"),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        // tls/configure replaces the whole config: start from the current one.
+        const current = (await client.get("tls/status")) as Record<
+          string,
+          unknown
+        >;
+        const body: Record<string, unknown> = {
+          enabled: current.enabled,
+          server_name: current.server_name,
+          force_https: current.force_https,
+          port_https: current.port_https,
+          port_dns_over_tls: current.port_dns_over_tls,
+          port_dns_over_quic: current.port_dns_over_quic,
+          port_dnscrypt: current.port_dnscrypt,
+          dnscrypt_config_file: current.dnscrypt_config_file,
+          serve_plain_dns: current.serve_plain_dns,
+          certificate_chain: current.certificate_chain,
+          certificate_path: current.certificate_path,
+          private_key_path: current.private_key_path,
+          private_key_saved: current.private_key_saved,
+        };
+        for (const k of Object.keys(body))
+          if (body[k] === undefined) delete body[k];
         if (args.enabled !== undefined) body.enabled = args.enabled;
         if (args.server_name !== undefined) body.server_name = args.server_name;
         if (args.force_https !== undefined) body.force_https = args.force_https;
@@ -220,8 +273,11 @@ export function registerTlsTools(
         if (args.port_dns_over_quic !== undefined)
           body.port_dns_over_quic = args.port_dns_over_quic;
         if (args.certificate_chain !== undefined)
-          body.certificate_chain = args.certificate_chain;
-        if (args.private_key !== undefined) body.private_key = args.private_key;
+          body.certificate_chain = toB64Pem(args.certificate_chain);
+        if (args.private_key !== undefined) {
+          body.private_key = toB64Pem(args.private_key);
+          body.private_key_saved = false;
+        }
         if (args.certificate_path !== undefined)
           body.certificate_path = args.certificate_path;
         if (args.private_key_path !== undefined)

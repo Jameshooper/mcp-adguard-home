@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -94,7 +95,7 @@ function formatDhcpStatus(data: DhcpStatus): string {
     sections.push("  No static leases configured.");
   } else {
     for (const l of statics) {
-      sections.push(`  ${l.mac} -> ${l.ip} (${l.hostname})`);
+      sections.push(`  ${l.mac} -> ${l.ip} (${untrusted(l.hostname, 128)})`);
     }
   }
 
@@ -106,7 +107,7 @@ function formatDhcpStatus(data: DhcpStatus): string {
   } else {
     for (const l of actives) {
       sections.push(
-        `  ${l.mac} -> ${l.ip} (${l.hostname}) expires ${l.expires}`,
+        `  ${l.mac} -> ${l.ip} (${untrusted(l.hostname, 128)}) expires ${l.expires}`,
       );
     }
   }
@@ -114,7 +115,11 @@ function formatDhcpStatus(data: DhcpStatus): string {
   return sections.join("\n");
 }
 
-function formatInterfaces(data: NetworkInterface[]): string {
+function formatInterfaces(
+  raw: NetworkInterface[] | Record<string, NetworkInterface>,
+): string {
+  // AdGuard Home returns an object keyed by interface name.
+  const data = Array.isArray(raw) ? raw : Object.values(raw ?? {});
   if (data.length === 0) {
     return "No network interfaces found.";
   }
@@ -208,9 +213,9 @@ export function registerDhcpTools(
       },
       inputSchema: {},
       handler: async () => {
-        const data = (await client.get(
-          "dhcp/interfaces",
-        )) as NetworkInterface[];
+        const data = (await client.get("dhcp/interfaces")) as
+          | NetworkInterface[]
+          | Record<string, NetworkInterface>;
         return formatInterfaces(data);
       },
     },
@@ -432,6 +437,7 @@ export function registerDhcpTools(
         "Reset DHCP configuration to defaults. This is a destructive operation that cannot be undone.",
       category: "dhcp",
       accessTier: "full",
+      confirm: () => "reset the DHCP server configuration to defaults",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -455,6 +461,7 @@ export function registerDhcpTools(
         "Clear all DHCP leases. This is a destructive operation that cannot be undone.",
       category: "dhcp",
       accessTier: "full",
+      confirm: () => "delete all DHCP leases, including static ones",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

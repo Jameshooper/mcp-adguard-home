@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -46,7 +47,7 @@ function formatTopList(
   const lines: string[] = [`  ${label}:`];
   for (const item of items) {
     for (const [name, count] of Object.entries(item)) {
-      lines.push(`    ${name}: ${count}`);
+      lines.push(`    ${untrusted(name)}: ${count}`);
     }
   }
   return lines;
@@ -152,6 +153,7 @@ export function registerStatsTools(
         "Reset all DNS statistics. This is a destructive operation that cannot be undone.",
       category: "stats",
       accessTier: "full",
+      confirm: () => "reset all DNS statistics (cannot be undone)",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -195,11 +197,13 @@ export function registerStatsTools(
           .describe("List of domains to ignore in statistics"),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        const body = {
+          ...((await client.get("stats/config")) as Record<string, unknown>),
+        };
         if (args.enabled !== undefined) body.enabled = args.enabled;
         if (args.interval !== undefined) body.interval = args.interval;
         if (args.ignored !== undefined) body.ignored = args.ignored;
-        await client.post("stats/config/update", body);
+        await client.put("stats/config/update", body);
         return "Statistics configuration updated.";
       },
     },
