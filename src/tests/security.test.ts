@@ -325,3 +325,24 @@ describe("HTTP transport hardening", () => {
     http.close();
   });
 });
+
+describe("read-only tier exposure", () => {
+  it("does not expose dns_test_upstream (network probing from AdGuard Home)", async () => {
+    const names = await toolNames({ accessTier: "read-only" });
+    expect(names).not.toContain("dns_test_upstream");
+  });
+
+  it("tls_validate refuses server file paths in read-only mode", async () => {
+    const mock = makeMockClient();
+    const server = createServer();
+    registerAllTools(server, mock, makeConfig({ accessTier: "read-only" }));
+    const { client, cleanup } = await connectTestClient(server);
+    const r = await client.callTool({
+      name: "tls_validate",
+      arguments: { certificate_path: "/etc/passwd" },
+    });
+    await cleanup();
+    expect(r.isError).toBe(true);
+    expect(mock.post).not.toHaveBeenCalled();
+  });
+});

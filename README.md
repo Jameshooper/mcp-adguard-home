@@ -146,10 +146,10 @@ Control which tools are available using the `ADGUARD_ACCESS_TIER` environment va
 | Tier | Tools | Description |
 |------|-------|-------------|
 | `full` (default) | 65 | Read and write -- full control |
-| `read-only` | 29 | Read only -- safe for monitoring, no state changes |
+| `read-only` | 28 | Read only -- safe for monitoring, no state changes |
 
 - **full**: All 65 tools. Includes configuration changes, adding/removing filters, clearing logs, and all destructive operations.
-- **read-only**: 29 tools. Status, configuration viewing, and query log reading only. No state changes.
+- **read-only**: 28 tools. Status, configuration viewing, and query log reading only. No state changes.
 
 Tools that are not available in your tier are not registered with the MCP server. They will not appear in your AI tool's tool list, keeping the context clean.
 
@@ -202,7 +202,7 @@ mcp-adguard-home provides 65 tools organized by category. Each tool's Access col
 | Tool | Description | Access | Hints |
 |------|-------------|--------|-------|
 | `dns_get_info` | Retrieve full DNS configuration including upstreams, cache settings, blocking mode, and DNSSEC | read-only | read-only, idempotent |
-| `dns_test_upstream` | Test upstream DNS server configuration to verify servers are reachable | read-only | read-only, idempotent |
+| `dns_test_upstream` | Test upstream DNS server configuration to verify servers are reachable | full | read-only, idempotent |
 | `dns_set_config` | Update DNS server configuration (23 optional fields for partial update, incl. rate-limit subnet lengths and allowlist) | full | destructive, idempotent |
 | `dns_clear_cache` | Clear the DNS resolver cache | full | destructive, idempotent |
 
@@ -328,7 +328,7 @@ mcp-adguard-home provides 65 tools organized by category. Each tool's Access col
 | Tool | Description | Access | Hints |
 |------|-------------|--------|-------|
 | `tls_get_status` | Retrieve TLS configuration and certificate validation status | read-only | read-only, idempotent |
-| `tls_validate` | Validate TLS configuration without applying changes | read-only | read-only, idempotent |
+| `tls_validate` | Validate TLS configuration without applying changes (server file paths need `full`) | read-only | read-only, idempotent |
 | `tls_set_config` | Update TLS configuration including certificates and HTTPS/DoH/DoT settings | full | destructive, idempotent |
 
 </details>

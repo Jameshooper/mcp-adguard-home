@@ -166,6 +166,16 @@ export function registerTlsTools(
         force_https: z.boolean().optional().describe("Force HTTPS redirect"),
       },
       handler: async (args) => {
+        // Server-side paths let the caller probe AdGuard Home's filesystem
+        // (the error says whether a file exists), so they need full access.
+        if (
+          config.accessTier !== "full" &&
+          (args.certificate_path || args.private_key_path)
+        ) {
+          throw new Error(
+            "certificate_path and private_key_path require ADGUARD_ACCESS_TIER=full; pass the PEM content instead.",
+          );
+        }
         const data = (await client.post("tls/validate", {
           ...args,
           certificate_chain: toB64Pem(args.certificate_chain),

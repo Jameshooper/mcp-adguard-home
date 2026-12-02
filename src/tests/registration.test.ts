@@ -23,7 +23,7 @@ describe("tool registration", () => {
     );
     const { client, cleanup } = await connectTestClient(server);
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(29);
+    expect(tools).toHaveLength(28);
     for (const tool of tools) {
       expect(
         tool.annotations?.readOnlyHint,

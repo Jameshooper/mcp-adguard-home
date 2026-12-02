@@ -210,7 +210,9 @@ export function registerDnsTools(
       description:
         "Test upstream DNS server configuration to verify servers are reachable and responding",
       category: "dns",
-      accessTier: "read-only",
+      // Makes AdGuard Home connect to arbitrary hosts and reports why a
+      // connection failed, which works as a port scanner from its network.
+      accessTier: "full",
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
