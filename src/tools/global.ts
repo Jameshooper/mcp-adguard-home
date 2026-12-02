@@ -28,7 +28,9 @@ interface ProfileResponse {
 }
 
 interface VersionResponse {
-  new_version: string;
+  new_version?: string;
+  /** Set when AdGuard Home runs with update checks disabled. */
+  disabled?: boolean;
   announcement: string;
   announcement_url: string;
   can_autoupdate: boolean;
@@ -61,8 +63,13 @@ function formatProfile(data: ProfileResponse): string {
 }
 
 function formatVersion(data: VersionResponse, currentVersion: string): string {
+  if (data.disabled) {
+    return `Version: ${currentVersion} (update checks are disabled in AdGuard Home)`;
+  }
   const hasUpdate =
-    data.new_version !== "" && data.new_version !== currentVersion;
+    typeof data.new_version === "string" &&
+    data.new_version !== "" &&
+    data.new_version !== currentVersion;
 
   if (!hasUpdate) {
     return `Version: ${currentVersion} (up to date)`;

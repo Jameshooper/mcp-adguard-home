@@ -17,5 +17,8 @@ USER mcp
 ENV MCP_PORT=3000
 ENV MCP_HOST=0.0.0.0
 EXPOSE 3000
+# Only meaningful for the HTTP transport; stdio containers always report healthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD [ "$MCP_TRANSPORT" != "http" ] || wget -q -O /dev/null "http://127.0.0.1:${MCP_PORT}/health" || exit 1
 LABEL io.modelcontextprotocol.server.name="io.github.Samik081/mcp-adguard-home"
 ENTRYPOINT ["node", "dist/index.js"]

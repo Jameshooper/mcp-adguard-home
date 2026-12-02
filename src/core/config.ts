@@ -126,6 +126,11 @@ export function loadConfig(): AppConfig {
       );
     }
 
+    if (parsed.length === 0) {
+      throw new Error(
+        `Invalid ADGUARD_CATEGORIES: "${categoriesRaw}" names no category. Leave it unset for all categories.`,
+      );
+    }
     categories = parsed as ToolCategory[];
   }
 

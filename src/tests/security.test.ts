@@ -506,3 +506,34 @@ describe("confirmation for high-impact tools", () => {
     expect(r.isError).toBeFalsy();
   });
 });
+
+describe("small hardening", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("rejects ADGUARD_CATEGORIES that names no category", () => {
+    vi.stubEnv("ADGUARD_URL", "http://x");
+    vi.stubEnv("ADGUARD_CATEGORIES", ",");
+    expect(() => loadConfig()).toThrow(/names no category/);
+  });
+
+  it("global_check_version handles disabled update checks", async () => {
+    const mock = makeMockClient();
+    (mock.post as ReturnType<typeof vi.fn>).mockResolvedValue({
+      disabled: true,
+    });
+    (mock.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      version: "v0.107.80",
+    });
+    const server = createServer();
+    registerAllTools(server, mock, makeConfig());
+    const { client, cleanup } = await connectTestClient(server);
+    const r = await client.callTool({
+      name: "global_check_version",
+      arguments: {},
+    });
+    await cleanup();
+    const text = (r.content as { text: string }[])[0].text;
+    expect(text).not.toContain("undefined");
+    expect(text).toMatch(/update checks are disabled/);
+  });
+});

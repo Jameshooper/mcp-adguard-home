@@ -22,6 +22,9 @@ import { logger } from "./logger.js";
 
 const SERVER_NAME = "mcp-adguard-home";
 
+/** Session IDs grant access to a session, so logs show only a prefix. */
+const shortId = (id: string) => `${id.slice(0, 8)}…`;
+
 export function createServer(): McpServer {
   return new McpServer(
     { name: SERVER_NAME, version: pkg.version },
@@ -211,7 +214,7 @@ async function startHttpServer(
     if (!session) return;
     sessions.delete(id);
     logger.info(
-      `Closing session ${id} (${reason}); ${sessions.size} session(s) remain`,
+      `Closing session ${shortId(id)} (${reason}); ${sessions.size} session(s) remain`,
     );
     try {
       await session.transport.close();
@@ -308,7 +311,7 @@ async function startHttpServer(
                     openStreams: 0,
                   });
                   logger.debug(
-                    `Session initialized: ${id}; ${sessions.size} session(s) active`,
+                    `Session initialized: ${shortId(id)}; ${sessions.size} session(s) active`,
                   );
                 },
               });
@@ -317,7 +320,7 @@ async function startHttpServer(
               transport.onclose = () => {
                 const sid = transport.sessionId;
                 if (sid && sessions.delete(sid)) {
-                  logger.debug(`Session closed: ${sid}`);
+                  logger.debug(`Session closed: ${shortId(sid)}`);
                 }
               };
 
@@ -392,7 +395,9 @@ async function startHttpServer(
       }
       if (!allowedHosts) {
         logger.warn(
-          `Bound to ${httpHost} without MCP_ALLOWED_HOSTS: Host/Origin validation is off and HTTP transport has no authentication. Only expose this port to trusted networks.`,
+          config.authToken
+            ? `Bound to ${httpHost} without MCP_ALLOWED_HOSTS: Host/Origin validation is off (requests still need MCP_AUTH_TOKEN).`
+            : `Bound to ${httpHost} without MCP_ALLOWED_HOSTS: Host/Origin validation is off and HTTP transport has no authentication. Only expose this port to trusted networks.`,
         );
       }
       resolve();
@@ -413,8 +418,14 @@ async function startHttpServer(
     process.exit(0);
   };
 
-  process.once("SIGTERM", () => void shutdown("SIGTERM"));
-  process.once("SIGINT", () => void shutdown("SIGINT"));
+  const onSigterm = () => void shutdown("SIGTERM");
+  const onSigint = () => void shutdown("SIGINT");
+  process.once("SIGTERM", onSigterm);
+  process.once("SIGINT", onSigint);
+  httpServer.once("close", () => {
+    process.off("SIGTERM", onSigterm);
+    process.off("SIGINT", onSigint);
+  });
 
   return httpServer;
 }
