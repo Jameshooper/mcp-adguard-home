@@ -208,15 +208,29 @@ export class AdGuardClient {
    * Validate the connection to AdGuard Home by calling GET /control/status.
    * Throws a sanitized, descriptive error on failure.
    */
-  async validateConnection(): Promise<void> {
+  async validateConnection(): Promise<"ready" | "unconfigured"> {
     const url = `${this.baseUrl}/status`;
     try {
       const response = await fetch(url, {
         method: "GET",
         headers: this.authHeaders(),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        redirect: "error",
+        redirect: "manual",
       });
+
+      // Before first-run setup AdGuard Home redirects every /control call to
+      // its install wizard; only the install/* endpoints work then.
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location") ?? "";
+        if (location.includes("install.html")) return "unconfigured";
+        throw new AdGuardError(
+          sanitizeMessage(
+            `Connection check failed: unexpected redirect (${response.status}) -- check ADGUARD_URL`,
+            this.config,
+          ),
+          response.status,
+        );
+      }
 
       if (response.status === 401 || response.status === 403) {
         throw new AdGuardError(
@@ -236,11 +250,17 @@ export class AdGuardClient {
           response.status,
         );
       }
+      return "ready";
     } catch (err) {
       if (err instanceof AdGuardError) throw err;
+      // fetch() hides the real reason (ECONNREFUSED, ENOTFOUND, ...) in cause.
+      const cause =
+        err instanceof Error && err.cause instanceof Error
+          ? ` (${err.cause.message})`
+          : "";
       throw new AdGuardError(
         sanitizeMessage(
-          `Cannot connect to AdGuard Home at ${this.config.url}: ${err instanceof Error ? err.message : String(err)}`,
+          `Cannot connect to AdGuard Home at ${this.config.url}: ${err instanceof Error ? err.message : String(err)}${cause}`,
           this.config,
         ),
       );

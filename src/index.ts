@@ -26,11 +26,20 @@ async function main(): Promise<void> {
 
   // Validate connection to AdGuard Home
   const client = new AdGuardClient(config);
+  let state: "ready" | "unconfigured";
   try {
-    await client.validateConnection();
+    state = await client.validateConnection();
   } catch (err) {
     logger.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
+  }
+
+  if (state === "unconfigured") {
+    // Only the install wizard endpoints answer until setup is done.
+    config = { ...config, categories: ["install"], toolWhitelist: null };
+    logger.warn(
+      "AdGuard Home has not been set up yet: only the install tools are available. Restart this server after install_apply_config.",
+    );
   }
 
   logger.info(`Connected to AdGuard Home at ${config.url}`);
