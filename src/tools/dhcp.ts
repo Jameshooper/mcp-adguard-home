@@ -114,7 +114,11 @@ function formatDhcpStatus(data: DhcpStatus): string {
   return sections.join("\n");
 }
 
-function formatInterfaces(data: NetworkInterface[]): string {
+function formatInterfaces(
+  raw: NetworkInterface[] | Record<string, NetworkInterface>,
+): string {
+  // AdGuard Home returns an object keyed by interface name.
+  const data = Array.isArray(raw) ? raw : Object.values(raw ?? {});
   if (data.length === 0) {
     return "No network interfaces found.";
   }
@@ -208,9 +212,9 @@ export function registerDhcpTools(
       },
       inputSchema: {},
       handler: async () => {
-        const data = (await client.get(
-          "dhcp/interfaces",
-        )) as NetworkInterface[];
+        const data = (await client.get("dhcp/interfaces")) as
+          | NetworkInterface[]
+          | Record<string, NetworkInterface>;
         return formatInterfaces(data);
       },
     },

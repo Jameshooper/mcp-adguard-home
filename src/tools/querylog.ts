@@ -118,7 +118,7 @@ function formatQueryLogConfig(data: QueryLogConfig): string {
   const lines: string[] = [
     "Query Log Configuration",
     `  Enabled: ${data.enabled ? "yes" : "no"}`,
-    `  Interval: ${data.interval}h`,
+    `  Interval: ${Math.round(data.interval / 3_600_000)}h`,
     `  Anonymize client IP: ${data.anonymize_client_ip ? "yes" : "no"}`,
   ];
   return lines.join("\n");
@@ -154,10 +154,16 @@ export function registerQuerylogTools(
           ),
         offset: z
           .number()
+          .int()
+          .min(0)
+          .max(100_000)
           .optional()
           .describe("Number of matching entries to skip"),
         limit: z
           .number()
+          .int()
+          .min(1)
+          .max(500)
           .optional()
           .describe("Maximum number of entries to return"),
         search: z
@@ -285,12 +291,15 @@ export function registerQuerylogTools(
           .describe("Anonymize client IP addresses in the log"),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        // PUT replaces the whole config: start from the current one.
+        const body = {
+          ...((await client.get("querylog/config")) as Record<string, unknown>),
+        };
         if (args.enabled !== undefined) body.enabled = args.enabled;
         if (args.interval !== undefined) body.interval = args.interval;
         if (args.anonymize_client_ip !== undefined)
           body.anonymize_client_ip = args.anonymize_client_ip;
-        await client.post("querylog/config/update", body);
+        await client.put("querylog/config/update", body);
         return "Query log configuration updated.";
       },
     },

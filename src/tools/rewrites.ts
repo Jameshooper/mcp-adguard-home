@@ -208,7 +208,7 @@ export function registerRewritesTools(
       },
       handler: async (args) => {
         const enabled = args.enabled as boolean;
-        await client.post("rewrite/settings/update", { enabled });
+        await client.put("rewrite/settings/update", { enabled });
         return `Rewrite module ${enabled ? "enabled" : "disabled"}.`;
       },
     },

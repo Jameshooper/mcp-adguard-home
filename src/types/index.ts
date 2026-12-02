@@ -72,6 +72,10 @@ export interface AppConfig {
   allowedHosts: string[];
   /** Idle time after which an HTTP session is closed. 0 disables reaping. */
   sessionIdleTimeoutMs: number;
+  /** Bearer token required on every HTTP request when set. */
+  authToken?: string;
+  /** Upper bound on concurrent HTTP sessions. */
+  maxSessions?: number;
 }
 
 /**

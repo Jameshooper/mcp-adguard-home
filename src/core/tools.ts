@@ -32,8 +32,9 @@ export function registerTool(
 ): boolean {
   seenToolNames.add(registration.name);
 
-  const isBlacklisted = config.toolBlacklist?.includes(registration.name);
-  const isWhitelisted = config.toolWhitelist?.includes(registration.name);
+  const key = registration.name.toLowerCase();
+  const isBlacklisted = config.toolBlacklist?.includes(key);
+  const isWhitelisted = config.toolWhitelist?.includes(key);
 
   // Blacklist always wins
   if (isBlacklisted) {
@@ -47,19 +48,18 @@ export function registerTool(
     return false;
   }
 
-  // Whitelist bypasses tier and category filters
-  if (!isWhitelisted) {
-    // Check access tier: skip write-only tools in read-only mode
-    if (
-      config.accessTier === "read-only" &&
-      registration.accessTier === "full"
-    ) {
-      logger.debug(
-        `Skipping tool "${registration.name}" (requires full access, running in read-only mode)`,
+  // The access tier is a ceiling: no list can raise a tool above it.
+  if (config.accessTier === "read-only" && registration.accessTier === "full") {
+    if (isWhitelisted) {
+      logger.warn(
+        `Tool "${registration.name}" is whitelisted but needs full access; ADGUARD_ACCESS_TIER=read-only wins, skipping`,
       );
-      return false;
     }
+    return false;
+  }
 
+  // Whitelist bypasses the category filter only
+  if (!isWhitelisted) {
     // Check category filter: skip tools outside allowed categories
     if (
       config.categories !== null &&
@@ -126,7 +126,8 @@ export function registerTool(
 export function validateToolLists(config: AppConfig): void {
   for (const name of config.toolBlacklist ?? []) {
     if (!seenToolNames.has(name)) {
-      logger.warn(`Blacklisted tool "${name}" does not match any known tool`);
+      // A typo in a blacklist leaves the tool exposed: fail closed.
+      throw new Error(`ADGUARD_TOOL_BLACKLIST: unknown tool "${name}"`);
     }
   }
   for (const name of config.toolWhitelist ?? []) {

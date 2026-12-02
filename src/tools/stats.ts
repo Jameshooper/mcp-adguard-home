@@ -195,11 +195,13 @@ export function registerStatsTools(
           .describe("List of domains to ignore in statistics"),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        const body = {
+          ...((await client.get("stats/config")) as Record<string, unknown>),
+        };
         if (args.enabled !== undefined) body.enabled = args.enabled;
         if (args.interval !== undefined) body.interval = args.interval;
         if (args.ignored !== undefined) body.ignored = args.ignored;
-        await client.post("stats/config/update", body);
+        await client.put("stats/config/update", body);
         return "Statistics configuration updated.";
       },
     },

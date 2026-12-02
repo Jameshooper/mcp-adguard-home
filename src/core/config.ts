@@ -43,7 +43,7 @@ function parseToolList(value: string | undefined): string[] | null {
   }
   return value
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().toLowerCase())
     .filter((s) => s.length > 0);
 }
 
@@ -66,6 +66,21 @@ export function loadConfig(): AppConfig {
     throw new Error(
       "Missing required environment variable: ADGUARD_URL. " +
         "Set it to connect to your AdGuard Home instance.",
+    );
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new Error(`Invalid ADGUARD_URL: expected an http(s) URL.`);
+  }
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+    throw new Error("Invalid ADGUARD_URL: only http and https are supported.");
+  }
+  if (parsedUrl.username || parsedUrl.password) {
+    throw new Error(
+      "ADGUARD_URL must not contain credentials; use ADGUARD_USERNAME and ADGUARD_PASSWORD.",
     );
   }
 
@@ -122,15 +137,15 @@ export function loadConfig(): AppConfig {
   const excludeToolTitles = process.env.MCP_EXCLUDE_TOOL_TITLES === "true";
 
   // Parse debug flag
-  const debug = Boolean(process.env.DEBUG);
+  const debug = process.env.DEBUG === "true";
 
   const transport =
     process.env.MCP_TRANSPORT === "http"
       ? ("http" as const)
       : ("stdio" as const);
   const rawPort = process.env.MCP_PORT ?? "3000";
-  const httpPort = parseInt(rawPort, 10);
-  if (Number.isNaN(httpPort) || httpPort < 1 || httpPort > 65535) {
+  const httpPort = Number(rawPort);
+  if (!/^\d+$/.test(rawPort.trim()) || httpPort < 1 || httpPort > 65535) {
     throw new Error(
       `Invalid MCP_PORT: "${rawPort}". Must be an integer between 1 and 65535.`,
     );
@@ -152,6 +167,19 @@ export function loadConfig(): AppConfig {
   }
   const sessionIdleTimeoutMs = sessionIdleTimeoutSec * 1000;
 
+  // Optional bearer token for the HTTP transport (MCP_AUTH_TOKEN).
+  const authToken = process.env.MCP_AUTH_TOKEN || undefined;
+  if (authToken !== undefined && authToken.length < 32) {
+    throw new Error("MCP_AUTH_TOKEN must be at least 32 characters.");
+  }
+  const rawMax = process.env.MCP_MAX_SESSIONS ?? "100";
+  const maxSessions = Number(rawMax);
+  if (!Number.isInteger(maxSessions) || maxSessions < 1) {
+    throw new Error(
+      `Invalid MCP_MAX_SESSIONS: "${rawMax}". Must be a positive integer.`,
+    );
+  }
+
   return {
     url: url.replace(/\/+$/, ""), // Strip trailing slashes
     username,
@@ -167,5 +195,7 @@ export function loadConfig(): AppConfig {
     httpHost,
     allowedHosts,
     sessionIdleTimeoutMs,
+    authToken,
+    maxSessions,
   };
 }

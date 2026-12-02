@@ -5,7 +5,7 @@
  * which selects stdio or HTTP transport based on config.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   createServer as createHttpServer,
   type Server as HttpServer,
@@ -170,6 +170,29 @@ function hostValidationError(
   return undefined;
 }
 
+function unauthorized(res: ServerResponse): void {
+  res.writeHead(401, {
+    "Content-Type": "application/json",
+    "WWW-Authenticate": 'Bearer realm="mcp-adguard-home"',
+  });
+  res.end(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      error: { code: -32001, message: "Unauthorized" },
+      id: null,
+    }),
+  );
+}
+
+/** Constant-time check of "Authorization: Bearer <token>". */
+export function bearerOk(req: IncomingMessage, token: string): boolean {
+  const m = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "");
+  if (!m) return false;
+  const a = createHash("sha256").update(m[1]).digest();
+  const b = createHash("sha256").update(token).digest();
+  return timingSafeEqual(a, b);
+}
+
 async function startHttpServer(
   config: AppConfig,
   serverFactory: () => McpServer,
@@ -233,6 +256,10 @@ async function startHttpServer(
       }
 
       if (url === "/") {
+        if (config.authToken && !bearerOk(req, config.authToken)) {
+          unauthorized(res);
+          return;
+        }
         if (allowedHosts) {
           const refusal = hostValidationError(req, allowedHosts);
           if (refusal) {
@@ -258,6 +285,20 @@ async function startHttpServer(
             } else if (sessionId) {
               sessionNotFound(res);
             } else if (isInitializeRequest(body)) {
+              if (sessions.size >= (config.maxSessions ?? 100)) {
+                res.writeHead(503, {
+                  "Content-Type": "application/json",
+                  "Retry-After": "60",
+                });
+                res.end(
+                  JSON.stringify({
+                    jsonrpc: "2.0",
+                    error: { code: -32000, message: "Too many sessions" },
+                    id: null,
+                  }),
+                );
+                return;
+              }
               const transport = new StreamableHTTPServerTransport({
                 sessionIdGenerator: () => randomUUID(),
                 onsessioninitialized: (id: string) => {
@@ -344,6 +385,11 @@ async function startHttpServer(
       logger.info(
         `${SERVER_NAME} v${pkg.version} listening on http://${httpHost}:${boundPort}`,
       );
+      if (!config.authToken) {
+        logger.warn(
+          "MCP_AUTH_TOKEN is not set: the HTTP transport accepts unauthenticated requests.",
+        );
+      }
       if (!allowedHosts) {
         logger.warn(
           `Bound to ${httpHost} without MCP_ALLOWED_HOSTS: Host/Origin validation is off and HTTP transport has no authentication. Only expose this port to trusted networks.`,

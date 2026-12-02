@@ -55,16 +55,17 @@ docker run -d -p 127.0.0.1:3000:3000 \
   -e ADGUARD_URL=http://your-adguard-ip:3000 \
   -e ADGUARD_USERNAME=your-username \
   -e ADGUARD_PASSWORD=your-password \
+  -e MCP_AUTH_TOKEN=$(openssl rand -hex 32) \
   ghcr.io/samik081/mcp-adguard-home
 ```
 
 The MCP endpoint is available at `http://localhost:3000` and a health check at `http://localhost:3000/health`.
 
-> **Security:** the HTTP transport has no authentication -- anyone who can reach the port can call every enabled tool. Keep it on loopback or a trusted network, or put it behind an authenticating reverse proxy. Outside Docker the server binds to `127.0.0.1` by default and only accepts requests whose `Host`/`Origin` is a loopback name (DNS rebinding protection). The Docker image binds to `0.0.0.0`, where that check is off unless you set `MCP_ALLOWED_HOSTS` to the hostnames clients use to reach it.
+> **Security:** without `MCP_AUTH_TOKEN` the HTTP transport has no authentication -- anyone who can reach the port can call every enabled tool. Set `MCP_AUTH_TOKEN` (e.g. `openssl rand -hex 32`) and send it as `Authorization: Bearer <token>`, or keep the port on loopback, or put it behind an authenticating reverse proxy. Outside Docker the server binds to `127.0.0.1` by default and only accepts requests whose `Host`/`Origin` is a loopback name (DNS rebinding protection). The Docker image binds to `0.0.0.0`, where that check is off unless you set `MCP_ALLOWED_HOSTS` to the hostnames clients use to reach it.
 
 ### Home Assistant add-on
 
-Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. The MCP endpoint is `http://<home-assistant-host>:3000`, and it is also exposed through your Nabu Casa URL via an HA webhook (see the DOCS). See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
+Add this repository (`https://github.com/jameshooper/mcp-adguard-home`) under **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, then install **MCP AdGuard Home**, fill in the options and start it. It is reached through your Nabu Casa URL via an HA webhook, or through Tailscale Funnel with OAuth; port 3000 is not published on the host unless you enable it (see the DOCS). See [adguard-home-mcp/DOCS.md](adguard-home-mcp/DOCS.md).
 
 ## Configuration
 
@@ -161,13 +162,15 @@ Tools that are not available in your tier are not registered with the MCP server
 | `ADGUARD_PASSWORD` | No | -- | Admin password. Must be set whenever `ADGUARD_USERNAME` is |
 | `ADGUARD_ACCESS_TIER` | No | `full` | `read-only` for read-only tools only, `full` for all tools |
 | `ADGUARD_CATEGORIES` | No | *(all)* | Comma-separated category allowlist (e.g., `dns,filtering,stats`) |
-| `ADGUARD_TOOL_BLACKLIST` | No | *(none)* | Comma-separated list of tool names to exclude (e.g., `dns_clear_cache,stats_reset`) |
-| `ADGUARD_TOOL_WHITELIST` | No | *(none)* | Comma-separated list of tool names to force-include, bypassing access tier and category filters |
-| `DEBUG` | No | `false` | Enable debug logging to stderr |
+| `ADGUARD_TOOL_BLACKLIST` | No | *(none)* | Comma-separated list of tool names to exclude (e.g., `dns_clear_cache,stats_reset`). Case-insensitive; an unknown name stops the server so a typo can't leave a tool exposed |
+| `ADGUARD_TOOL_WHITELIST` | No | *(none)* | Comma-separated list of tool names to force-include, bypassing the category filter. The access tier is a ceiling: in `read-only` mode a whitelisted write tool is still skipped |
+| `DEBUG` | No | `false` | Set to `true` to enable debug logging to stderr |
 | `MCP_TRANSPORT` | No | `stdio` | Transport mode: `stdio` (default) or `http` |
 | `MCP_PORT` | No | `3000` | HTTP server port (only used when `MCP_TRANSPORT=http`) |
 | `MCP_HOST` | No | `127.0.0.1` | HTTP server bind address (only used when `MCP_TRANSPORT=http`). The Docker image sets `0.0.0.0` |
 | `MCP_ALLOWED_HOSTS` | No | *(none)* | Comma-separated hostnames accepted in the `Host` and `Origin` headers of HTTP requests, e.g. `mcp.example.com,localhost` (ports ignored, IPv6 in brackets). Loopback names are always accepted when `MCP_HOST` is a loopback address. If `MCP_HOST` is not loopback and this is unset, the headers are not checked |
+| `MCP_AUTH_TOKEN` | No | *(none)* | Bearer token (at least 32 characters) required in an `Authorization: Bearer <token>` header on every HTTP request. Strongly recommended whenever the port is reachable from other machines. Only used when `MCP_TRANSPORT=http` |
+| `MCP_MAX_SESSIONS` | No | `100` | Maximum concurrent HTTP sessions; further `initialize` requests get `503`. Only used when `MCP_TRANSPORT=http` |
 | `MCP_SESSION_IDLE_TIMEOUT` | No | `1800` | Seconds of inactivity after which an HTTP session is closed and its memory released (sessions with a connected SSE stream are never closed). `0` disables. Only used when `MCP_TRANSPORT=http` |
 | `MCP_EXCLUDE_TOOL_TITLES` | No | `false` | Set `true` to omit tool titles from registration (saves tokens) |
 

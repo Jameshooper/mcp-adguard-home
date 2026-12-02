@@ -11,6 +11,35 @@ import { AdGuardError, sanitizeMessage } from "./errors.js";
 /** Request timeout in milliseconds. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
+/** Largest response body accepted from AdGuard Home (bytes). */
+export const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+
+/** Reads a response body as text, refusing bodies over MAX_RESPONSE_BYTES. */
+async function readCapped(response: Response): Promise<string> {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (declared > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new AdGuardError(`Response too large (${declared} bytes)`);
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new AdGuardError(
+        `Response too large (over ${MAX_RESPONSE_BYTES} bytes)`,
+      );
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export class AdGuardClient {
   private readonly config: AppConfig;
   private readonly authHeader: string | null;
@@ -36,6 +65,7 @@ export class AdGuardClient {
         method: "GET",
         headers: this.authHeaders(),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: "error",
       });
 
       if (!response.ok) {
@@ -65,6 +95,19 @@ export class AdGuardClient {
    * Returns parsed JSON, text, or empty string for empty responses.
    */
   async post(path: string, body?: unknown): Promise<unknown> {
+    return this.send("POST", path, body);
+  }
+
+  /** Send a PUT request (AdGuard Home uses PUT for several *update endpoints). */
+  async put(path: string, body?: unknown): Promise<unknown> {
+    return this.send("PUT", path, body);
+  }
+
+  private async send(
+    method: "POST" | "PUT",
+    path: string,
+    body?: unknown,
+  ): Promise<unknown> {
     const url = `${this.baseUrl}/${path}`;
     const headers = this.authHeaders();
 
@@ -74,16 +117,17 @@ export class AdGuardClient {
 
     try {
       const response = await fetch(url, {
-        method: "POST",
+        method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: "error",
       });
 
       if (!response.ok) {
         throw new AdGuardError(
           sanitizeMessage(
-            `POST ${path} failed: ${response.status} ${response.statusText}`,
+            `${method} ${path} failed: ${response.status} ${response.statusText}`,
             this.config,
           ),
           response.status,
@@ -97,7 +141,7 @@ export class AdGuardClient {
       }
 
       // Try to parse response body; return empty string if no body
-      const text = await response.text();
+      const text = await readCapped(response);
       if (!text) return "";
 
       // Attempt JSON parse if content type suggests it
@@ -126,13 +170,16 @@ export class AdGuardClient {
    * Send a GET request and always return raw text response.
    * Used for endpoints that return non-JSON data (e.g., mobile config profiles).
    */
-  async getRaw(path: string): Promise<string> {
-    const url = `${this.baseUrl}/${path}`;
+  async getRaw(path: string, opts: { root?: boolean } = {}): Promise<string> {
+    const url = opts.root
+      ? `${this.config.url}/${path}`
+      : `${this.baseUrl}/${path}`;
     try {
       const response = await fetch(url, {
         method: "GET",
         headers: this.authHeaders(),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: "error",
       });
 
       if (!response.ok) {
@@ -145,7 +192,7 @@ export class AdGuardClient {
         );
       }
 
-      return await response.text();
+      return await readCapped(response);
     } catch (err) {
       if (err instanceof AdGuardError) throw err;
       throw new AdGuardError(
@@ -168,6 +215,7 @@ export class AdGuardClient {
         method: "GET",
         headers: this.authHeaders(),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: "error",
       });
 
       if (response.status === 401 || response.status === 403) {
@@ -210,10 +258,10 @@ export class AdGuardClient {
   private async parseResponse(response: Response): Promise<unknown> {
     const contentType = response.headers.get("content-type") || "";
 
+    const text = await readCapped(response);
     if (contentType.includes("json")) {
-      return await response.json();
+      return JSON.parse(text);
     }
-
-    return await response.text();
+    return text;
   }
 }

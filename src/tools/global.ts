@@ -194,12 +194,12 @@ export function registerGlobalTools(
       },
       handler: async (args) => {
         const body: Record<string, unknown> = {
-          protection_enabled: args.enabled as boolean,
+          enabled: args.enabled as boolean,
         };
-        if (args.duration !== undefined) {
-          body.protection_disabled_duration = args.duration as number;
+        if (!args.enabled && args.duration) {
+          body.duration = Math.round((args.duration as number) * 1000);
         }
-        await client.post("dns_config", body);
+        await client.post("protection", body);
         const enabled = args.enabled as boolean;
         if (enabled) {
           return "DNS protection enabled.";
@@ -237,11 +237,15 @@ export function registerGlobalTools(
           .describe('UI theme (e.g. "auto", "light", "dark")'),
       },
       handler: async (args) => {
-        const body: Record<string, unknown> = {};
+        const cur = (await client.get("profile")) as Record<string, unknown>;
+        const body: Record<string, unknown> = {
+          language: cur.language,
+          theme: cur.theme,
+        };
         if (args.name !== undefined) body.name = args.name;
         if (args.language !== undefined) body.language = args.language;
         if (args.theme !== undefined) body.theme = args.theme;
-        await client.post("profile/update", body);
+        await client.put("profile/update", body);
         return "Profile updated.";
       },
     },

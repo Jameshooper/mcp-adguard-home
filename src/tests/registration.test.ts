@@ -131,7 +131,7 @@ describe("tool registration", () => {
       await cleanup();
     });
 
-    it("whitelist includes tool excluded by tier filter", async () => {
+    it("whitelist cannot include a tool above the access tier", async () => {
       const server = createServer();
       registerAllTools(
         server,
@@ -144,7 +144,7 @@ describe("tool registration", () => {
       const { client, cleanup } = await connectTestClient(server);
       const { tools } = await client.listTools();
       const names = tools.map((t) => t.name);
-      expect(names).toContain("dns_clear_cache");
+      expect(names).not.toContain("dns_clear_cache");
       await cleanup();
     });
 
@@ -199,20 +199,15 @@ describe("tool registration", () => {
       spy.mockRestore();
     });
 
-    it("validates unknown blacklisted tool name", async () => {
-      const spy = vi.spyOn(logger, "warn");
+    it("rejects unknown blacklisted tool name (fail closed)", async () => {
       const server = createServer();
-      registerAllTools(
-        server,
-        makeMockClient(),
-        makeConfig({
-          toolBlacklist: ["nonexistent_tool_xyz"],
-        }),
-      );
-      expect(spy).toHaveBeenCalledWith(
-        expect.stringContaining("does not match"),
-      );
-      spy.mockRestore();
+      expect(() =>
+        registerAllTools(
+          server,
+          makeMockClient(),
+          makeConfig({ toolBlacklist: ["nonexistent_tool_xyz"] }),
+        ),
+      ).toThrow(/unknown tool/);
     });
 
     it("validates unknown whitelisted tool name", async () => {
