@@ -9,6 +9,7 @@ import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import type { AppConfig, ToolRegistration } from "../types/index.js";
 import { sanitizeMessage } from "./errors.js";
 import { logger } from "./logger.js";
+import { withUntrustedNotice } from "./untrusted.js";
 
 /** Tracks all tool names seen during registration for post-registration validation. */
 const seenToolNames = new Set<string>();
@@ -92,7 +93,9 @@ export function registerTool(
       try {
         const result = await registration.handler(args);
         return {
-          content: [{ type: "text" as const, text: result }],
+          content: [
+            { type: "text" as const, text: withUntrustedNotice(result) },
+          ],
         };
       } catch (err) {
         const message =

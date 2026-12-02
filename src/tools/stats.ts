@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -46,7 +47,7 @@ function formatTopList(
   const lines: string[] = [`  ${label}:`];
   for (const item of items) {
     for (const [name, count] of Object.entries(item)) {
-      lines.push(`    ${name}: ${count}`);
+      lines.push(`    ${untrusted(name)}: ${count}`);
     }
   }
   return lines;

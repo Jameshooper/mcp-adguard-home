@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -57,7 +58,7 @@ function formatFilterList(filters: FilterEntry[], label: string): string[] {
       ? f.last_updated.replace("T", " ").substring(0, 19)
       : "never updated";
     lines.push(
-      `  [${status}] ${f.name} -- ${f.rules_count} rules -- ${updated}`,
+      `  [${status}] ${untrusted(f.name, 128)} -- ${f.rules_count} rules -- ${updated}`,
     );
   }
   return lines;
@@ -87,7 +88,7 @@ function formatFilteringStatus(data: FilteringStatus): string {
   } else {
     lines.push(`User Rules (${nonEmpty.length})`);
     for (const rule of nonEmpty) {
-      lines.push(`  ${rule}`);
+      lines.push(`  ${untrusted(rule)}`);
     }
   }
 
@@ -99,12 +100,14 @@ function formatCheckHost(data: CheckHostResponse): string {
 
   if (data.rules?.length) {
     for (const rule of data.rules) {
-      lines.push(`  Rule: ${rule.text} (filter #${rule.filter_list_id})`);
+      lines.push(
+        `  Rule: ${untrusted(rule.text)} (filter #${rule.filter_list_id})`,
+      );
     }
   }
 
   if (data.service_name) lines.push(`Service: ${data.service_name}`);
-  if (data.cname) lines.push(`CNAME: ${data.cname}`);
+  if (data.cname) lines.push(`CNAME: ${untrusted(data.cname)}`);
   if (data.ip_addrs?.length) lines.push(`IPs: ${data.ip_addrs.join(", ")}`);
 
   return lines.join("\n");

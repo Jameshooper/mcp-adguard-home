@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -94,7 +95,7 @@ function formatDhcpStatus(data: DhcpStatus): string {
     sections.push("  No static leases configured.");
   } else {
     for (const l of statics) {
-      sections.push(`  ${l.mac} -> ${l.ip} (${l.hostname})`);
+      sections.push(`  ${l.mac} -> ${l.ip} (${untrusted(l.hostname, 128)})`);
     }
   }
 
@@ -106,7 +107,7 @@ function formatDhcpStatus(data: DhcpStatus): string {
   } else {
     for (const l of actives) {
       sections.push(
-        `  ${l.mac} -> ${l.ip} (${l.hostname}) expires ${l.expires}`,
+        `  ${l.mac} -> ${l.ip} (${untrusted(l.hostname, 128)}) expires ${l.expires}`,
       );
     }
   }

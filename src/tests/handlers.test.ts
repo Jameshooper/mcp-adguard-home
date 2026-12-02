@@ -226,9 +226,9 @@ describe("handler: querylog_get (empty results and paging)", () => {
 
     const text = await callText({});
     expect(text).toContain(
-      "| example.com A | 192.168.1.5 | NOERROR | 12.35ms |",
+      "| ⟦example.com⟧ A | 192.168.1.5 | NOERROR | 12.35ms |",
     );
-    expect(text).toContain("| example.org A | 192.168.1.5 | NOERROR | ?ms |");
+    expect(text).toContain("| ⟦example.org⟧ A | 192.168.1.5 | NOERROR | ?ms |");
   });
 
   it("returns a continue-paging hint when the scan window had no matches", async () => {
@@ -331,7 +331,7 @@ describe("handler: clients_search", () => {
 
     expect(result.isError).toBeFalsy();
     const text = (result.content[0] as { type: "text"; text: string }).text;
-    expect(text).toContain("Result for 192.168.1.20: tv");
+    expect(text).toContain("Result for 192.168.1.20: ⟦tv⟧");
     expect(text).toContain("Blocked services: tiktok");
     expect(text).toContain("Result for 10.0.0.99: no match");
     await cleanup();
@@ -359,8 +359,8 @@ describe("handler: clients_search", () => {
 
     expect(result.isError).toBeFalsy();
     const text = (result.content[0] as { type: "text"; text: string }).text;
-    expect(text).toContain("Disallowed: yes (rule: 192.168.1.50)");
-    expect(text).toContain("WHOIS: country: PL");
+    expect(text).toContain("Disallowed: yes (rule: ⟦192.168.1.50⟧)");
+    expect(text).toContain("WHOIS: country: ⟦PL⟧");
     expect(text).toContain("Blocked services: none");
     expect(text).not.toContain("Global blocked services");
     await cleanup();

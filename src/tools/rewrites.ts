@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -29,7 +30,7 @@ function formatRewrites(rules: RewriteRule[]): string {
   const lines: string[] = [`DNS Rewrite Rules (${rules.length})`];
   lines.push("  Domain -> Answer");
   for (const r of rules) {
-    lines.push(`  ${r.domain} -> ${r.answer}`);
+    lines.push(`  ${untrusted(r.domain)} -> ${untrusted(r.answer)}`);
   }
   return lines.join("\n");
 }

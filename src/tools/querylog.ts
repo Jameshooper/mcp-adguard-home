@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { AdGuardClient } from "../core/client.js";
 import { registerTool } from "../core/tools.js";
+import { untrusted } from "../core/untrusted.js";
 import type { AppConfig } from "../types/index.js";
 
 // --- Local response interfaces ---
@@ -83,9 +84,12 @@ function formatQueryLog(data: QueryLogResponse, olderThan?: string): string {
 
   for (const entry of entries) {
     const ts = entry.time ? entry.time.replace("T", " ").substring(0, 19) : "?";
-    const domain = entry.question?.name || "?";
+    const domain = entry.question?.name ? untrusted(entry.question.name) : "?";
     const qtype = entry.question?.type || "?";
-    const clientIp = entry.client || "?";
+    const clientName = entry.client_info?.name
+      ? ` ${untrusted(entry.client_info.name, 64)}`
+      : "";
+    const clientIp = `${entry.client || "?"}${clientName}`;
     const rcode = entry.status || "?";
     const elapsedNum = Number.parseFloat(entry.elapsedMs ?? "");
     const elapsed = Number.isFinite(elapsedNum)
@@ -96,7 +100,7 @@ function formatQueryLog(data: QueryLogResponse, olderThan?: string): string {
     let filterInfo = reason;
     if (entry.rules?.length) {
       const ruleText = entry.rules[0].text;
-      filterInfo = `${reason} (rule: ${ruleText})`;
+      filterInfo = `${reason} (rule: ${untrusted(ruleText)})`;
     }
 
     lines.push(
