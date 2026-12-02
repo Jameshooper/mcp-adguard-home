@@ -41,11 +41,16 @@ jobs:
         run: |
           bash -n adguard-home-mcp/run.sh
           shellcheck -s bash -e SC2155 adguard-home-mcp/run.sh
+      - name: AppArmor profile compiles
+        run: |
+          sudo apt-get install -y -q apparmor >/dev/null
+          apparmor_parser -Q -K -T adguard-home-mcp/apparmor.txt
       - name: JavaScript and Python syntax
         run: |
           node --check adguard-home-mcp/oauth-proxy.mjs
           node --check adguard-home-mcp/ha-setup.mjs
           python3 -m py_compile adguard-home-mcp/ha_integration/adguard_mcp/*.py
+          python3 .github/scripts/check_webhook_methods.py
       - name: MCP server commit is pinned and exists
         run: |
           sha=$(sed -n 's/^ARG MCP_COMMIT=//p' adguard-home-mcp/Dockerfile)

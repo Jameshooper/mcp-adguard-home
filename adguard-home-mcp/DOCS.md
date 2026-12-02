@@ -25,6 +25,12 @@ Port 3000 is **not published on the host** by default: the Nabu Casa webhook and
 
 At most 20 MCP sessions can be open at once.
 
+## Security model
+
+- The MCP server, the OAuth proxy and tailscaled run as the unprivileged user `mcp`. Only the start-up script and the integration installer run as root: they need the Supervisor token and write access to `custom_components/adguard_mcp`.
+- `/data/options.json` and the access key are readable by root only; the `mcp` user's only writable state is `/data/oauth` (and `/data/tailscale` with Funnel).
+- An AppArmor profile (`apparmor.txt`) confines the add-on to its own files, `/data`, the integration's folder in your config and network access. If Home Assistant reports the add-on failing to start after an update, the host log (`ha host logs`, look for `apparmor="DENIED"` with `profile="adguard_home_mcp"`) shows what was blocked; please report it.
+
 ## MCP through Nabu Casa (no extra tunnel)
 
 On start the add-on installs a small custom integration (`custom_components/adguard_mcp`, via the
@@ -36,7 +42,7 @@ its own HA webhook and forwards it to this add-on's port 3000. Nabu Casa Remote 
 2. The add-on log shows the full connector URL including `?key=` (the log is admin-only). The persistent notification "AdGuard MCP" shows the URL without the key, because every HA user can read notifications.
 3. Claude > Settings > Connectors > Add custom connector > paste that URL (leave OAuth fields blank).
 
-The URL has two secrets: the random webhook id and a `?key=` access key checked by the integration (wrong or missing key gets a 404 and a warning in the HA log). The integration also forwards the key as a bearer token, which the MCP server checks. Anyone who has the full URL can still call every enabled tool, so treat it like a password, never paste it in shared places, use `access_tier: read-only` when you can, and set `rotate_credentials` to cut off a leaked URL. Requires Nabu Casa Remote UI enabled. It is independent of other webhook-based MCP add-ons.
+The URL has two secrets: the random webhook id and a `?key=` access key checked by the integration (wrong or missing key gets a 404 and a warning in the HA log). The integration also forwards the key as a bearer token, which the MCP server checks. Home Assistant webhooks accept only GET, HEAD, POST and PUT, so a client's request to end its MCP session (DELETE) gets a 405, which MCP clients handle; the add-on closes sessions after 10 idle minutes instead. Anyone who has the full URL can still call every enabled tool, so treat it like a password, never paste it in shared places, use `access_tier: read-only` when you can, and set `rotate_credentials` to cut off a leaked URL. Requires Nabu Casa Remote UI enabled. It is independent of other webhook-based MCP add-ons.
 
 ## Tailscale Funnel with OAuth (recommended)
 

@@ -1,0 +1,95 @@
+#include <tunables/global>
+
+# AppArmor profile for the MCP AdGuard Home add-on. Home Assistant loads it
+# because this file exists; the profile name must match the add-on slug.
+#
+# run.sh starts as root only for setup and the integration installer
+# (ha-setup.mjs); the MCP server, OAuth proxy and tailscaled drop to the
+# unprivileged "mcp" user. Everything not listed here is denied.
+profile adguard_home_mcp flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # Root during setup: chown state dirs, then switch user with su-exec.
+  capability chown,
+  capability dac_override,
+  capability dac_read_search,
+  capability fowner,
+  capability fsetid,
+  capability setuid,
+  capability setgid,
+  capability kill,
+
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+  network netlink raw,
+  network netlink dgram,
+  network unix stream,
+  network unix dgram,
+
+  signal (send, receive) peer=adguard_home_mcp,
+  signal (receive) peer=unconfined,
+  signal (receive) peer=docker-default,
+
+  # s6-overlay (the base image's init): preinit sets up /run, then stage0 execs
+  # the init it generates under /run/s6/basedir; services and hooks run from
+  # /run/service, /run/s6-rc* and the /etc hook directories.
+  /init rix,
+  /command/** rix,
+  /package/** rix,
+  /run/ rw,
+  /run/{s6,s6-rc*,service}/** rwkix,
+  /run/s6-linux-init-container-results/** rw,
+  /run/uncaught-logs/** rw,
+  /etc/s6-overlay/** rix,
+  /etc/services.d/** rix,
+  /etc/cont-init.d/** rix,
+  /etc/cont-finish.d/** rix,
+  /etc/cont-profile.d/** r,
+  /dev/console rw,
+
+  # Programs: the entry script, bashio, system tools, node and tailscale.
+  /run.sh rix,
+  /usr/lib/bashio/** rix,
+  /{usr/,}{s,}bin/** rix,
+  /usr/local/bin/** rix,
+  /opt/mcp/dist/index.js rix,
+
+  # Code and system files, read-only.
+  /opt/mcp/** r,
+  /ha-setup.mjs r,
+  /oauth-proxy.mjs r,
+  /ha_integration/** r,
+  /etc/** r,
+  /usr/** mr,
+  /lib/** mr,
+  /proc/** r,
+  /sys/fs/cgroup/** r,
+  /sys/devices/system/cpu/** r,
+  /sys/kernel/mm/transparent_hugepage/** r,
+  /dev/null rw,
+  /dev/zero r,
+  /dev/random r,
+  /dev/urandom r,
+  /dev/tty rw,
+  /dev/pts/* rw,
+  /dev/shm/** rwk,
+
+  # Add-on state (options, keys, OAuth and Tailscale state) and scratch space.
+  /data/ r,
+  /data/** rwk,
+  /tmp/ r,
+  /tmp/** rwk,
+  /run/** rwk,
+  /var/run/** rwk,
+  /var/lib/tailscale/ rw,
+  /var/lib/tailscale/** rwk,
+  /var/cache/tailscale/** rwk,
+
+  # Home Assistant config: only the integration this add-on installs.
+  /homeassistant/ r,
+  /homeassistant/custom_components/ rw,
+  /homeassistant/custom_components/adguard_mcp/ rw,
+  /homeassistant/custom_components/adguard_mcp/** rw,
+}
