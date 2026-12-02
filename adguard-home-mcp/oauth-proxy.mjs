@@ -28,8 +28,8 @@ if (!ISSUER || !USERNAME || !PASSWORD) {
   process.exit(1);
 }
 // Strip control characters so client-supplied values (client_name, IPs) can't forge log lines.
-const unsafeLogChar = (c) => c < 32 || (c >= 127 && c <= 159) || c === 0x2028 || c === 0x2029;
-const log = (m) => console.error(`oauth-proxy: ${Array.from(String(m), (ch) => (unsafeLogChar(ch.codePointAt(0)) ? " " : ch)).join("")}`);
+const LINE_SEPS = [String.fromCharCode(0x2028), String.fromCharCode(0x2029)];
+const log = (m) => console.error(`oauth-proxy: ${LINE_SEPS.reduce((s, sep) => s.split(sep).join(" "), String(m).replace(/[\r\n\x00-\x1f\x7f-\x9f]/g, " "))}`);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const rand = (n = 32) => randomBytes(n).toString("base64url");
 const now = () => Math.floor(Date.now() / 1000);
@@ -267,4 +267,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 0; // MCP streams stay open
-server.listen(PORT, "0.0.0.0", () => log(`listening on :${PORT}, issuer ${ISSUER}, upstream ${UPSTREAM_HOST}:${UPSTREAM_PORT}`));
+server.listen(PORT, "0.0.0.0", () => log(`listening on :${PORT}, issuer ${ISSUER}, upstream port ${UPSTREAM_PORT}`));
