@@ -16,6 +16,7 @@ Runs [mcp-adguard-home](https://github.com/Samik081/mcp-adguard-home) as a Home 
 | `tailscale_hostname` | Node name, giving `https://<hostname>.<tailnet>.ts.net`. Default `adguard-mcp`. |
 | `oauth_username` / `oauth_password` | The login Claude shows when you add the connector. Required for Funnel; use a long unique password. |
 | `rotate_credentials` | Generate a new webhook id and access key on start and revoke all OAuth tokens (invalidates the old Claude connector URL). Turn it off again after one start. |
+| `confirm_destructive` | Ask before high-impact changes such as clearing the query log, turning protection off or changing DNS upstreams (default on). With clients that support MCP elicitation you get a yes/no prompt; see the main README. |
 | `debug` | Verbose logging. |
 
 ## Usage

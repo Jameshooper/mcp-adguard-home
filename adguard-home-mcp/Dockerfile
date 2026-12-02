@@ -4,7 +4,7 @@ FROM ${BUILD_FROM}
 # Build the MCP server from this fork at a pinned commit, with its lockfile, so the
 # add-on runs the reviewed code (bearer auth, session cap) instead of upstream npm.
 ARG MCP_REPO=https://github.com/jameshooper/mcp-adguard-home
-ARG MCP_COMMIT=fa624f241c81e59fdd36ebefa747355e3d906218
+ARG MCP_COMMIT=74133432168292202f7cec16d5ea96d9c65f65dc
 
 RUN apk add --no-cache nodejs npm git tailscale jq \
     && git clone --filter=blob:none "${MCP_REPO}" /opt/mcp \

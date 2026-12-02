@@ -22,6 +22,10 @@ fi
 export MCP_AUTH_TOKEN="$(cat /data/key)"
 export MCP_MAX_SESSIONS=20
 
+if bashio::config.false 'confirm_destructive'; then
+    export ADGUARD_CONFIRM_DESTRUCTIVE=false
+fi
+
 if bashio::config.true 'debug'; then
     export DEBUG=true
 fi
@@ -78,8 +82,9 @@ if [ "$FUNNEL_UP" = true ]; then
     bashio::log.info "Funnel is up. Add this URL in Claude as a custom connector (OAuth, leave client fields blank): ${PUBLIC_URL}"
     node /ha-setup.mjs &
     bashio::log.info "Starting MCP AdGuard Home (${ADGUARD_ACCESS_TIER}) -> ${ADGUARD_URL} behind OAuth"
-    mcp-adguard-home &
-    exec node /oauth-proxy.mjs
+    # Only ha-setup needs the Supervisor token; keep it away from network-facing processes.
+    env -u SUPERVISOR_TOKEN mcp-adguard-home &
+    exec env -u SUPERVISOR_TOKEN node /oauth-proxy.mjs
 fi
 
 # --- Default: plain HTTP on :3000 + Nabu Casa webhook ------------------------------------------
@@ -88,4 +93,5 @@ if bashio::config.true 'rotate_credentials'; then export ROTATE_CREDENTIALS=true
 node /ha-setup.mjs &
 
 bashio::log.info "Starting MCP AdGuard Home (${ADGUARD_ACCESS_TIER}) -> ${ADGUARD_URL}"
-exec mcp-adguard-home
+# Only ha-setup needs the Supervisor token; keep it away from the network-facing server.
+exec env -u SUPERVISOR_TOKEN mcp-adguard-home
