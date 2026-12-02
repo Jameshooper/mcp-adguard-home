@@ -50,6 +50,7 @@ jobs:
           node --check adguard-home-mcp/oauth-proxy.mjs
           node --check adguard-home-mcp/ha-setup.mjs
           python3 -m py_compile adguard-home-mcp/ha_integration/adguard_mcp/*.py
+          python3 .github/scripts/check_webhook_methods.py
       - name: MCP server commit is pinned and exists
         run: |
           sha=$(sed -n 's/^ARG MCP_COMMIT=//p' adguard-home-mcp/Dockerfile)

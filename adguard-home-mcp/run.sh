@@ -21,6 +21,9 @@ if [ ! -s /data/key ]; then
 fi
 export MCP_AUTH_TOKEN="$(cat /data/key)"
 export MCP_MAX_SESSIONS=20
+# Clients can't end sessions through the Nabu Casa webhook (HA webhooks don't
+# accept DELETE), so close idle sessions after 10 minutes rather than 30.
+export MCP_SESSION_IDLE_TIMEOUT=600
 
 # The network-facing processes (MCP server, OAuth proxy, tailscaled) run as the
 # unprivileged user "mcp"; this script stays root only for setup and ha-setup.

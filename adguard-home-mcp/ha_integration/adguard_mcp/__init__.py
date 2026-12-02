@@ -51,8 +51,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _LOGGER.warning("AdGuard MCP add-on unreachable: %s", err)
             return web.Response(status=502, text="AdGuard MCP add-on unreachable")
 
+    # HA webhooks accept only GET, HEAD, POST and PUT (webhook.SUPPORTED_METHODS);
+    # anything else makes async_register raise. MCP's session-ending DELETE is
+    # therefore answered 405 by HA, which the MCP spec allows; the add-on closes
+    # such sessions through its idle timeout instead.
     webhook.async_register(
-        hass, DOMAIN, "AdGuard MCP", wid, _handle, allowed_methods=["POST", "GET", "DELETE"]
+        hass, DOMAIN, "AdGuard MCP", wid, _handle, allowed_methods=["POST", "GET"]
     )
     entry.async_on_unload(lambda: webhook.async_unregister(hass, wid))
 
