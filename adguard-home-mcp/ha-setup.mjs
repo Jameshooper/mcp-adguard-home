@@ -32,11 +32,12 @@ function secret(name, make) {
   const f = `${DATA_DIR}/${name}`;
   if (!ROTATE && existsSync(f)) return readFileSync(f, "utf8").trim();
   const v = make();
-  writeFileSync(f, v);
+  writeFileSync(f, v, { mode: 0o600 });
   return v;
 }
 const webhookId = () => secret("webhook_id", () => `adguard_${randomBytes(16).toString("hex")}`);
-const accessKey = () => secret("key", () => randomBytes(24).toString("hex"));
+// run.sh creates /data/key before the server starts (it is also MCP_AUTH_TOKEN).
+const accessKey = () => readFileSync(`${DATA_DIR}/key`, "utf8").trim();
 // Entries made before the key existed have no /data/key_applied marker and are recreated once.
 const applied = `${DATA_DIR}/key_applied`;
 let needsRecreate = ROTATE || !existsSync(applied);
@@ -94,7 +95,7 @@ for (;;) {
     });
     if (res.type === "create_entry") {
       writeFileSync(applied, "1");
-      log("adguard_mcp configured; see the Home Assistant notification for the Claude URL");
+      log(`adguard_mcp configured. Claude connector URL: <your Nabu Casa URL>/api/webhook/${webhookId()}?key=${accessKey()}`);
       break;
     }
     log(`unexpected flow result ${res.type}`);

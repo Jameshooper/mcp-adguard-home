@@ -17,7 +17,11 @@ const USERNAME = env.OAUTH_USERNAME || "";
 const PASSWORD = env.OAUTH_PASSWORD || "";
 const ACCESS_TTL = 3600, REFRESH_TTL = 30 * 86400, CODE_TTL = 300;
 const MAX_CLIENTS = 50, MAX_BODY = 16 * 1024;
-const MAX_FAILS = 5, LOCK_MS = 15 * 60_000, GLOBAL_MAX_FAILS = 25;
+const MAX_FAILS = 5, LOCK_MS = 15 * 60_000, GLOBAL_MIN_GAP_MS = 2_000;
+// Only these redirect URIs may be registered (Claude's callback + loopback for local clients).
+const REDIRECT_ALLOW = (env.OAUTH_REDIRECT_ALLOWLIST ||
+  "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback")
+  .split(",").map((s) => s.trim()).filter(Boolean);
 
 if (!ISSUER || !USERNAME || !PASSWORD) {
   console.error("oauth-proxy: PUBLIC_URL, OAUTH_USERNAME and OAUTH_PASSWORD are required");
@@ -41,6 +45,12 @@ const credsOk = (u, p) => {
 // ---- persistence (clients, hashed tokens) ----
 let db = { clients: {}, access: {}, refresh: {} };
 if (existsSync(DATA_FILE)) { try { db = { ...db, ...JSON.parse(readFileSync(DATA_FILE, "utf8")) }; } catch { log("could not read oauth.json, starting empty"); } }
+// Tokens issued under an old username/password are revoked when either changes.
+const CRED_FP = createHash("sha256").update(`${USERNAME}\0${PASSWORD}\0oauth-proxy`).digest("hex");
+if (db.cred_fp !== CRED_FP) {
+  if (db.cred_fp) log("OAuth credentials changed: revoking all issued tokens");
+  db.access = {}; db.refresh = {}; db.cred_fp = CRED_FP;
+}
 const codes = new Map(); // code hash -> grant (memory only, single use)
 function save() {
   const t = now();
@@ -52,17 +62,28 @@ function save() {
 
 // ---- brute-force protection ----
 const fails = new Map(); // ip -> {n, until}
-let globalFails = { n: 0, until: 0 };
-const clientIp = (req) => (String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "?");
+let lastGlobalAttempt = 0;
+// tailscaled (userspace) connects from loopback and appends the real client to
+// X-Forwarded-For, so only the LAST hop is trustworthy, and only from loopback.
+const clientIp = (req) => {
+  const peer = req.socket.remoteAddress || "?";
+  const loop = peer === "127.0.0.1" || peer === "::1" || peer === "::ffff:127.0.0.1";
+  const hops = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return loop && hops.length ? hops[hops.length - 1] : peer;
+};
 function locked(ip) {
   const t = Date.now();
-  return globalFails.until > t || (fails.get(ip)?.until || 0) > t;
+  if ((fails.get(ip)?.until || 0) > t) return true;
+  // Global throttle: at most one password check every 2 s from anyone. Slows
+  // distributed guessing without letting an attacker lock the owner out.
+  if (t - lastGlobalAttempt < GLOBAL_MIN_GAP_MS) return true;
+  lastGlobalAttempt = t;
+  return false;
 }
 function noteFail(ip) {
   const f = fails.get(ip) || { n: 0, until: 0 };
   if (++f.n >= MAX_FAILS) { f.n = 0; f.until = Date.now() + LOCK_MS; log(`locked ${ip} for 15 min after repeated failed logins`); }
   fails.set(ip, f);
-  if (++globalFails.n >= GLOBAL_MAX_FAILS) { globalFails = { n: 0, until: Date.now() + LOCK_MS }; log("too many failed logins overall: all logins locked for 15 min"); }
 }
 
 // ---- helpers ----
@@ -88,8 +109,11 @@ function send(res, status, body, headers = {}) {
 }
 const oauthError = (res, status, error, description) => send(res, status, { error, error_description: description });
 const redirectOk = (u) => {
-  try { const x = new URL(u); return x.protocol === "https:" || (x.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(x.hostname)); }
-  catch { return false; }
+  try {
+    const x = new URL(u);
+    if (x.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(x.hostname)) return true;
+    return REDIRECT_ALLOW.includes(`${x.origin}${x.pathname}`);
+  } catch { return false; }
 };
 const redirectTo = (res, base, q) => { const u = new URL(base); for (const [k, v] of Object.entries(q)) if (v !== undefined) u.searchParams.set(k, v); res.writeHead(302, { Location: u.toString(), "Cache-Control": "no-store" }); res.end(); };
 
@@ -106,10 +130,13 @@ const serverMeta = {
 };
 
 function loginPage(q, error) {
+  const client = db.clients[q.client_id];
+  let dest = "?"; try { dest = new URL(q.redirect_uri).host; } catch {}
+  const who = `<p><b>${esc(client?.name || "Unnamed client")}</b> will receive access and be sent to <b>${esc(dest)}</b>. Only continue if you started this from Claude.</p>`;
   const hidden = ["client_id", "redirect_uri", "state", "code_challenge", "response_type"].map((k) => `<input type="hidden" name="${k}" value="${esc(q[k] ?? "")}">`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdGuard MCP sign in</title>
 <style>body{font-family:system-ui,sans-serif;max-width:22rem;margin:4rem auto;padding:0 1rem}input{display:block;width:100%;box-sizing:border-box;margin:.4rem 0 1rem;padding:.6rem}button{padding:.6rem 1rem}.e{color:#b00020}</style></head>
-<body><h1>AdGuard Home MCP</h1><p>Sign in to let this client manage your AdGuard Home.</p>${error ? `<p class="e">${esc(error)}</p>` : ""}
+<body><h1>AdGuard Home MCP</h1><p>Sign in to let this client manage your AdGuard Home.</p>${who}${error ? `<p class="e">${esc(error)}</p>` : ""}
 <form method="post" action="/authorize">${hidden}<label>Username<input name="username" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button type="submit">Authorize</button></form></body></html>`;
 }
 
@@ -135,11 +162,12 @@ async function handleAuthorize(req, res, url) {
   const q = await params(req);
   const err = validateAuthRequest(q);
   if (err) return send(res, 400, `Invalid request: ${esc(err)}`);
-  if (locked(ip)) return send(res, 429, loginPage(q, "Too many failed attempts. Try again later."));
+  const sec = { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'", "X-Frame-Options": "DENY" };
+  if (locked(ip)) return send(res, 429, loginPage(q, "Too many attempts. Wait a few seconds and try again."), sec);
   if (!credsOk(q.username ?? "", q.password ?? "")) {
     noteFail(ip);
     log(`failed login from ${ip}`);
-    return send(res, 401, loginPage(q, "Wrong username or password."));
+    return send(res, 401, loginPage(q, "Wrong username or password."), sec);
   }
   const code = rand();
   codes.set(sha(code), { client_id: q.client_id, redirect_uri: q.redirect_uri, challenge: q.code_challenge, exp: now() + CODE_TTL });
@@ -181,10 +209,9 @@ async function handleRegister(req, res) {
   let q;
   try { q = await params(req); } catch { return oauthError(res, 400, "invalid_client_metadata", "bad JSON"); }
   const uris = Array.isArray(q.redirect_uris) ? q.redirect_uris : [];
-  if (!uris.length || !uris.every(redirectOk)) return oauthError(res, 400, "invalid_redirect_uri", "redirect_uris must be https (or loopback http)");
+  if (!uris.length || !uris.every(redirectOk)) return oauthError(res, 400, "invalid_redirect_uri", "redirect_uri not allowed (see OAUTH_REDIRECT_ALLOWLIST)");
   if (Object.keys(db.clients).length >= MAX_CLIENTS) {
-    const oldest = Object.entries(db.clients).sort((a, b) => a[1].created - b[1].created)[0][0];
-    delete db.clients[oldest];
+    return oauthError(res, 400, "invalid_client_metadata", "client registry is full; remove /data/oauth.json to reset");
   }
   const client_id = rand(16);
   db.clients[client_id] = { redirect_uris: uris, name: String(q.client_name ?? "").slice(0, 80), created: now() };
