@@ -27,14 +27,16 @@ if (!ISSUER || !USERNAME || !PASSWORD) {
   console.error("oauth-proxy: PUBLIC_URL, OAUTH_USERNAME and OAUTH_PASSWORD are required");
   process.exit(1);
 }
-const log = (m) => console.error(`oauth-proxy: ${m}`);
+// Strip control characters so client-supplied values (client_name, IPs) can't forge log lines.
+const unsafeLogChar = (c) => c < 32 || (c >= 127 && c <= 159) || c === 0x2028 || c === 0x2029;
+const log = (m) => console.error(`oauth-proxy: ${Array.from(String(m), (ch) => (unsafeLogChar(ch.codePointAt(0)) ? " " : ch)).join("")}`);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const rand = (n = 32) => randomBytes(n).toString("base64url");
 const now = () => Math.floor(Date.now() / 1000);
 
 // Credentials: compare scrypt digests in constant time.
 const SALT = randomBytes(16);
-const digest = (s) => scryptSync(s, SALT, 32);
+const digest = (s) => scryptSync(s, SALT, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
 const USER_D = digest(USERNAME), PASS_D = digest(PASSWORD);
 const credsOk = (u, p) => {
   const a = timingSafeEqual(digest(String(u)), USER_D);
@@ -46,10 +48,16 @@ const credsOk = (u, p) => {
 let db = { clients: {}, access: {}, refresh: {} };
 if (existsSync(DATA_FILE)) { try { db = { ...db, ...JSON.parse(readFileSync(DATA_FILE, "utf8")) }; } catch { log("could not read oauth.json, starting empty"); } }
 // Tokens issued under an old username/password are revoked when either changes.
-const CRED_FP = createHash("sha256").update(`${USERNAME}\0${PASSWORD}\0oauth-proxy`).digest("hex");
-if (db.cred_fp !== CRED_FP) {
+// The fingerprint is a salted, memory-hard scrypt hash (oauth.json is in HA backups,
+// so a fast hash here would allow offline guessing of the password).
+const SCRYPT_OPTS = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const fpSalt = typeof db.cred_salt === "string" && db.cred_salt ? Buffer.from(db.cred_salt, "base64") : randomBytes(16);
+const CRED_FP = scryptSync(`${USERNAME}\0${PASSWORD}`, fpSalt, 32, SCRYPT_OPTS).toString("base64");
+const fpMatches = typeof db.cred_fp === "string" && db.cred_fp.length === CRED_FP.length &&
+  timingSafeEqual(Buffer.from(db.cred_fp), Buffer.from(CRED_FP));
+if (!fpMatches) {
   if (db.cred_fp) log("OAuth credentials changed: revoking all issued tokens");
-  db.access = {}; db.refresh = {}; db.cred_fp = CRED_FP;
+  db.access = {}; db.refresh = {}; db.cred_fp = CRED_FP; db.cred_salt = fpSalt.toString("base64");
 }
 const codes = new Map(); // code hash -> grant (memory only, single use)
 function save() {
