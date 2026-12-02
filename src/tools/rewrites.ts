@@ -96,6 +96,8 @@ export function registerRewritesTools(
       description: "Add a new DNS rewrite rule",
       category: "rewrites",
       accessTier: "full",
+      confirm: (a) =>
+        `answer DNS queries for ${String(a.domain)} with ${String(a.answer)}`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -126,6 +128,8 @@ export function registerRewritesTools(
         "Update a DNS rewrite rule (removes existing rule and adds updated one)",
       category: "rewrites",
       accessTier: "full",
+      confirm: (a) =>
+        `change the rewrite ${String(a.domain)} -> ${String(a.answer)} to ${String(a.new_domain ?? a.domain)} -> ${String(a.new_answer ?? a.answer)}`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

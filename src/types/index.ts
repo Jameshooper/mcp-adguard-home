@@ -76,6 +76,8 @@ export interface AppConfig {
   authToken?: string;
   /** Upper bound on concurrent HTTP sessions. */
   maxSessions?: number;
+  /** Ask the user before high-impact tool calls (default true). */
+  confirmDestructive?: boolean;
 }
 
 /**
@@ -93,4 +95,10 @@ export interface ToolRegistration {
   annotations?: import("@modelcontextprotocol/sdk/types.js").ToolAnnotations;
   inputSchema: Record<string, unknown>;
   handler: (args: Record<string, unknown>) => Promise<string>;
+  /**
+   * For high-impact tools: describes what this call would do, in words the
+   * user can approve, or returns undefined when this call is harmless (e.g.
+   * turning protection on). The user is asked before the handler runs.
+   */
+  confirm?: (args: Record<string, unknown>) => string | undefined;
 }

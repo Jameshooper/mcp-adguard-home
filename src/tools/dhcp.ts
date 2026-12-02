@@ -437,6 +437,7 @@ export function registerDhcpTools(
         "Reset DHCP configuration to defaults. This is a destructive operation that cannot be undone.",
       category: "dhcp",
       accessTier: "full",
+      confirm: () => "reset the DHCP server configuration to defaults",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -460,6 +461,7 @@ export function registerDhcpTools(
         "Clear all DHCP leases. This is a destructive operation that cannot be undone.",
       category: "dhcp",
       accessTier: "full",
+      confirm: () => "delete all DHCP leases, including static ones",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

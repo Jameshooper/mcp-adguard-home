@@ -92,6 +92,8 @@ export function registerSafesearchTools(
         "Update safe search settings. Set global enabled state and optionally configure per-engine enforcement.",
       category: "safesearch",
       accessTier: "full",
+      confirm: (a) =>
+        a.enabled === false ? "turn safe search enforcement off" : undefined,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

@@ -166,6 +166,8 @@ export function registerInstallTools(
         "Apply initial setup configuration (web/DNS binding and admin credentials)",
       category: "install",
       accessTier: "full",
+      confirm: (a) =>
+        `apply first-run setup: web interface on ${(a.web as { ip?: string; port?: number })?.ip}:${(a.web as { port?: number })?.port}, DNS on ${(a.dns as { ip?: string })?.ip}:${(a.dns as { port?: number })?.port}, admin user "${String(a.username)}"`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

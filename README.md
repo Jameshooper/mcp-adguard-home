@@ -164,6 +164,7 @@ Tools that are not available in your tier are not registered with the MCP server
 | `ADGUARD_CATEGORIES` | No | *(all)* | Comma-separated category allowlist (e.g., `dns,filtering,stats`) |
 | `ADGUARD_TOOL_BLACKLIST` | No | *(none)* | Comma-separated list of tool names to exclude (e.g., `dns_clear_cache,stats_reset`). Case-insensitive; an unknown name stops the server so a typo can't leave a tool exposed |
 | `ADGUARD_TOOL_WHITELIST` | No | *(none)* | Comma-separated list of tool names to force-include, bypassing the category filter. The access tier is a ceiling: in `read-only` mode a whitelisted write tool is still skipped |
+| `ADGUARD_CONFIRM_DESTRUCTIVE` | No | `true` | Ask the user before high-impact changes (see [Confirmation of high-impact changes](#confirmation-of-high-impact-changes)). Set `false` to turn off |
 | `DEBUG` | No | `false` | Set to `true` to enable debug logging to stderr |
 | `MCP_TRANSPORT` | No | `stdio` | Transport mode: `stdio` (default) or `http` |
 | `MCP_PORT` | No | `3000` | HTTP server port (only used when `MCP_TRANSPORT=http`) |
@@ -173,6 +174,16 @@ Tools that are not available in your tier are not registered with the MCP server
 | `MCP_MAX_SESSIONS` | No | `100` | Maximum concurrent HTTP sessions; further `initialize` requests get `503`. Only used when `MCP_TRANSPORT=http` |
 | `MCP_SESSION_IDLE_TIMEOUT` | No | `1800` | Seconds of inactivity after which an HTTP session is closed and its memory released (sessions with a connected SSE stream are never closed). `0` disables. Only used when `MCP_TRANSPORT=http` |
 | `MCP_EXCLUDE_TOOL_TITLES` | No | `false` | Set `true` to omit tool titles from registration (saves tokens) |
+
+### Confirmation of high-impact changes
+
+Tool results include text that devices on your network and filter list authors control (query-log domains, client names, filter names). That text is marked with `⟦ ⟧` and the model is told to treat it as data, but a prompt-injected model could still try to act on it. So 17 high-impact tools ask before running:
+
+- **Data loss or outage:** `querylog_clear`, `stats_reset`, `dhcp_reset`, `dhcp_reset_leases`, `filtering_set_rules`, `access_set_list`, `tls_set_config`, `install_apply_config`, `global_begin_update`
+- **Turning a protection off:** `global_set_protection`, `parental_set`, `safebrowsing_set`, `safesearch_set_settings`, `filtering_set_config` (only when disabling)
+- **Redirecting DNS:** `dns_set_config` (only when changing upstream/bootstrap/fallback/PTR resolvers or turning protection off), `rewrites_add`, `rewrites_update`
+
+If your MCP client supports [elicitation](https://modelcontextprotocol.io/specification/draft/client/elicitation), the server asks you directly with a yes/no prompt that the model cannot answer. Otherwise the call must include `confirm: true`, and the tool tells the model to get your explicit approval first; this fallback relies on the model and on your client's own tool-approval prompt.
 
 ### Available Categories
 

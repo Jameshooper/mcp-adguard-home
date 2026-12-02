@@ -254,6 +254,21 @@ export function registerDnsTools(
         "Update DNS server configuration. All fields are optional -- only provided fields are changed.",
       category: "dns",
       accessTier: "full",
+      confirm: (a) => {
+        const parts: string[] = [];
+        for (const k of [
+          "upstream_dns",
+          "bootstrap_dns",
+          "fallback_dns",
+          "local_ptr_upstreams",
+        ])
+          if (a[k] !== undefined)
+            parts.push(`${k} = ${(a[k] as string[]).join(", ")}`);
+        if (a.protection_enabled === false) parts.push("protection off");
+        return parts.length
+          ? `change DNS resolution: ${parts.join("; ")}`
+          : undefined;
+      },
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

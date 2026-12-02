@@ -319,6 +319,7 @@ export function registerQuerylogTools(
         "Clear the entire DNS query log. This is a destructive operation that cannot be undone.",
       category: "querylog",
       accessTier: "full",
+      confirm: () => "delete the entire DNS query log (cannot be undone)",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

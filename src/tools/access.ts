@@ -91,6 +91,8 @@ export function registerAccessTools(
         "Set access control lists for allowed clients, disallowed clients, and blocked hosts",
       category: "access",
       accessTier: "full",
+      confirm: (a) =>
+        `replace the access lists: allowed clients [${(a.allowed_clients as string[]).join(", ") || "any"}], disallowed [${(a.disallowed_clients as string[]).join(", ") || "none"}], blocked hosts [${(a.blocked_hosts as string[]).join(", ") || "none"}]${(a.allowed_clients as string[]).length ? " -- every client not listed loses DNS" : ""}`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

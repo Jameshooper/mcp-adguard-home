@@ -153,6 +153,7 @@ export function registerStatsTools(
         "Reset all DNS statistics. This is a destructive operation that cannot be undone.",
       category: "stats",
       accessTier: "full",
+      confirm: () => "reset all DNS statistics (cannot be undone)",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

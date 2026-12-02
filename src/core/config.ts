@@ -136,6 +136,10 @@ export function loadConfig(): AppConfig {
   // Parse tool titles exclusion flag
   const excludeToolTitles = process.env.MCP_EXCLUDE_TOOL_TITLES === "true";
 
+  // Ask the user before high-impact tool calls unless explicitly disabled.
+  const confirmDestructive =
+    process.env.ADGUARD_CONFIRM_DESTRUCTIVE !== "false";
+
   // Parse debug flag
   const debug = process.env.DEBUG === "true";
 
@@ -189,6 +193,7 @@ export function loadConfig(): AppConfig {
     toolBlacklist,
     toolWhitelist,
     excludeToolTitles,
+    confirmDestructive,
     debug,
     transport,
     httpPort,

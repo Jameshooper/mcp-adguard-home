@@ -198,6 +198,17 @@ export function registerTlsTools(
         "Update TLS configuration including certificates and HTTPS/DoH/DoT settings",
       category: "tls",
       accessTier: "full",
+      confirm: (a) =>
+        `change the TLS/HTTPS configuration (${
+          Object.keys(a)
+            .filter(
+              (k) =>
+                k !== "confirm" &&
+                k !== "private_key" &&
+                k !== "certificate_chain",
+            )
+            .join(", ") || "certificate"
+        }); a mistake can break HTTPS, DoH and DoT`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

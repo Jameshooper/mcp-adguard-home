@@ -187,6 +187,7 @@ export function registerFilteringTools(
         "Update global filtering configuration (enabled state and update interval). Both fields are required -- this is a full replacement.",
       category: "filtering",
       accessTier: "full",
+      confirm: (a) => (a.enabled ? undefined : "turn all filtering off"),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -364,6 +365,8 @@ export function registerFilteringTools(
         "Set custom filtering rules (replaces all existing custom rules)",
       category: "filtering",
       accessTier: "full",
+      confirm: (a) =>
+        `replace all custom filtering rules with ${(a.rules as string[]).length} rule(s)`,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

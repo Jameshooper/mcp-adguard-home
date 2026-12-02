@@ -176,6 +176,12 @@ export function registerGlobalTools(
         "Enable or disable DNS protection globally, with optional duration for temporary disable",
       category: "global",
       accessTier: "full",
+      confirm: (a) =>
+        a.enabled
+          ? undefined
+          : a.duration
+            ? `turn DNS protection off for ${a.duration} seconds`
+            : "turn DNS protection off until it is turned back on",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -261,6 +267,8 @@ export function registerGlobalTools(
         "Initiate an AdGuard Home software update. The server may restart after this operation.",
       category: "global",
       accessTier: "full",
+      confirm: () =>
+        "download and install a new AdGuard Home version (the service restarts)",
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
