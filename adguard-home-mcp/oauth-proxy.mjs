@@ -219,7 +219,7 @@ async function handleRegister(req, res) {
   const uris = Array.isArray(q.redirect_uris) ? q.redirect_uris : [];
   if (!uris.length || !uris.every(redirectOk)) return oauthError(res, 400, "invalid_redirect_uri", "redirect_uri not allowed (see OAUTH_REDIRECT_ALLOWLIST)");
   if (Object.keys(db.clients).length >= MAX_CLIENTS) {
-    return oauthError(res, 400, "invalid_client_metadata", "client registry is full; remove /data/oauth.json to reset");
+    return oauthError(res, 400, "invalid_client_metadata", "client registry is full; turn on rotate_credentials once to reset");
   }
   const client_id = rand(16);
   db.clients[client_id] = { redirect_uris: uris, name: String(q.client_name ?? "").slice(0, 80), created: now() };

@@ -25,6 +25,12 @@ Port 3000 is **not published on the host** by default: the Nabu Casa webhook and
 
 At most 20 MCP sessions can be open at once.
 
+## Security model
+
+- The MCP server, the OAuth proxy and tailscaled run as the unprivileged user `mcp`. Only the start-up script and the integration installer run as root: they need the Supervisor token and write access to `custom_components/adguard_mcp`.
+- `/data/options.json` and the access key are readable by root only; the `mcp` user's only writable state is `/data/oauth` (and `/data/tailscale` with Funnel).
+- An AppArmor profile (`apparmor.txt`) confines the add-on to its own files, `/data`, the integration's folder in your config and network access. If Home Assistant reports the add-on failing to start after an update, the host log (`ha host logs`, look for `apparmor="DENIED"` with `profile="adguard_home_mcp"`) shows what was blocked; please report it.
+
 ## MCP through Nabu Casa (no extra tunnel)
 
 On start the add-on installs a small custom integration (`custom_components/adguard_mcp`, via the

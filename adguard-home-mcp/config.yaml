@@ -1,5 +1,5 @@
 name: MCP AdGuard Home
-version: "0.14.0"
+version: "0.15.0"
 slug: adguard_home_mcp
 description: MCP server that lets AI assistants manage AdGuard Home
 url: https://github.com/jameshooper/mcp-adguard-home
@@ -10,6 +10,8 @@ init: false
 startup: application
 boot: auto
 homeassistant_api: true
+# Confined by apparmor.txt (profile name = slug).
+apparmor: true
 map:
   - type: homeassistant_config
     read_only: false

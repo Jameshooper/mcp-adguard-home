@@ -41,6 +41,10 @@ jobs:
         run: |
           bash -n adguard-home-mcp/run.sh
           shellcheck -s bash -e SC2155 adguard-home-mcp/run.sh
+      - name: AppArmor profile compiles
+        run: |
+          sudo apt-get install -y -q apparmor >/dev/null
+          apparmor_parser -Q -K -T adguard-home-mcp/apparmor.txt
       - name: JavaScript and Python syntax
         run: |
           node --check adguard-home-mcp/oauth-proxy.mjs

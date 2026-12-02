@@ -22,6 +22,18 @@ fi
 export MCP_AUTH_TOKEN="$(cat /data/key)"
 export MCP_MAX_SESSIONS=20
 
+# The network-facing processes (MCP server, OAuth proxy, tailscaled) run as the
+# unprivileged user "mcp"; this script stays root only for setup and ha-setup.
+# /data/oauth holds the OAuth proxy's state, the only file they need to write.
+mkdir -p /data/oauth
+if [ -f /data/oauth.json ] && [ ! -f /data/oauth/oauth.json ]; then mv /data/oauth.json /data/oauth/oauth.json; fi
+if bashio::config.true 'rotate_credentials'; then rm -f /data/oauth/oauth.json; fi
+chown -R mcp:mcp /data/oauth
+chmod 700 /data/oauth
+# Options (AdGuard, OAuth and Tailscale secrets) and keys stay root-only; the mcp
+# user gets what it needs through environment variables.
+chmod 600 /data/options.json /data/key /data/webhook_id 2>/dev/null || true
+
 if bashio::config.false 'confirm_destructive'; then
     export ADGUARD_CONFIRM_DESTRUCTIVE=false
 fi
@@ -45,7 +57,10 @@ if bashio::config.true 'enable_funnel'; then
         bashio::log.error "enable_funnel needs oauth_username and oauth_password; refusing to publish an unauthenticated server. Funnel stays off."
     else
         mkdir -p /data/tailscale /var/run/tailscale
-        tailscaled --tun=userspace-networking --state=/data/tailscale/tailscaled.state \
+        chown -R mcp:mcp /data/tailscale /var/run/tailscale
+        # Userspace networking needs no privileges, so tailscaled runs as mcp too.
+        su-exec mcp:mcp env HOME=/data/tailscale tailscaled --tun=userspace-networking \
+            --statedir=/data/tailscale --state=/data/tailscale/tailscaled.state \
             --socket=/var/run/tailscale/tailscaled.sock >/tmp/tailscaled.log 2>&1 &
         sleep 3
         TS_ARGS=(--hostname="$(bashio::config 'tailscale_hostname')")
@@ -83,15 +98,15 @@ if [ "$FUNNEL_UP" = true ]; then
     node /ha-setup.mjs &
     bashio::log.info "Starting MCP AdGuard Home (${ADGUARD_ACCESS_TIER}) -> ${ADGUARD_URL} behind OAuth"
     # Only ha-setup needs the Supervisor token; keep it away from network-facing processes.
-    env -u SUPERVISOR_TOKEN mcp-adguard-home &
-    exec env -u SUPERVISOR_TOKEN node /oauth-proxy.mjs
+    env -u SUPERVISOR_TOKEN su-exec mcp:mcp mcp-adguard-home &
+    exec env -u SUPERVISOR_TOKEN DATA_DIR=/data/oauth su-exec mcp:mcp node /oauth-proxy.mjs
 fi
 
 # --- Default: plain HTTP on :3000 + Nabu Casa webhook ------------------------------------------
 # Expose the MCP endpoint through Nabu Casa (HA webhook); runs in the background.
-if bashio::config.true 'rotate_credentials'; then export ROTATE_CREDENTIALS=true; rm -f /data/oauth.json; fi
+if bashio::config.true 'rotate_credentials'; then export ROTATE_CREDENTIALS=true; fi
 node /ha-setup.mjs &
 
 bashio::log.info "Starting MCP AdGuard Home (${ADGUARD_ACCESS_TIER}) -> ${ADGUARD_URL}"
 # Only ha-setup needs the Supervisor token; keep it away from the network-facing server.
-exec env -u SUPERVISOR_TOKEN mcp-adguard-home
+exec env -u SUPERVISOR_TOKEN su-exec mcp:mcp mcp-adguard-home
